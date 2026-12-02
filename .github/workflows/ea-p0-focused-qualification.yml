@@ -1,0 +1,277 @@
+# Qualification-only proposal; Root separately owns composition, public PR and execution.
+# Explicit head checkout: the event merge SHA is retained separately and is not tested here.
+name: Early Access follow-on P0 focused qualification
+
+on:
+  pull_request:
+    branches: [codex/ea-experience-root-integration-20261118]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: [.github/workflows/ea-p0-focused-qualification.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ea-p0-followon-focused-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  p0-focused:
+    name: Follow-on P0 seventeen whole files on the dedicated head
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      P0_BASE_BRANCH: codex/ea-experience-root-integration-20261118
+      P0_BASE_SHA: 952a4eb32e2a7bf7bbf0cb4658bbc85c0fe669aa
+      P0_HEAD_BRANCH: codex/ea-p0-referral-qualification-20261202
+      P0_SOURCE_SHA: 41f70ad81a606f526c55ffe213715053556b2cd6
+      P0_SOURCE_TREE: 62bd75e5611826e494b22f5f6d737aaecea76b63
+      P0_WORKFLOW_PATH: .github/workflows/ea-p0-focused-qualification.yml
+      P0_TARGETS_JSON: >-
+        [{"path":"client/src/research/assisted-order/OrderRequestEntry.test.tsx","blob":"00acd9d83d2deebfcbe8aefc5810a8be2e008e28"},
+        {"path":"client/src/research/assisted-order/RequestIntentForm.test.tsx","blob":"d67dde0d3d853024d65d9558a0b25d26ceda9f00"},
+        {"path":"client/src/research/assisted-order/request-intent-catalog-retry.test.tsx","blob":"278910607c0c20ca92b762fe509c246bffaa72b9"},
+        {"path":"client/src/research/early-access/EarlyAccessAgreementSection.test.tsx","blob":"cf1b303c43505b944dbf3abe6ec61d0ec2c6ca43"},
+        {"path":"client/src/research/early-access/EarlyAccessContactLinks.test.tsx","blob":"8e4f4f225b5c11c8f4a3c91fb0e3991d5f3a7275"},
+        {"path":"client/src/research/early-access/EarlyAccessRoute.storefront.test.tsx","blob":"a14e8d0dce4b9f1c6fdf63330a355838673e94ed"},
+        {"path":"client/src/research/early-access/EntryNavigation.test.tsx","blob":"1a77d87c6822328f86680768e901552642a3e345"},
+        {"path":"client/src/research/early-access/PreCatalogContact.test.tsx","blob":"e4689da773af9ca563d5fa5def92f5db2fb858df"},
+        {"path":"client/src/research/early-access/catalog-admission.mounted.test.tsx","blob":"6308239eb823144d8f593bd9fc9a12cce8a80646"},
+        {"path":"client/src/research/pages/Gateway.catalog-guard.test.tsx","blob":"e9502f30f4434c8e579e585fb59decbdbd6febec"},
+        {"path":"client/src/research/pages/Support.test.tsx","blob":"4fcb7a1beef4cd25abaf144955b745d7d510d489"},
+        {"path":"client/src/research/pages/care-research-postlaunch-conservation.test.tsx","blob":"7a4435fd793fbb805800e06001c02d1049c1b140"},
+        {"path":"client/src/research/pages/public-access-flow.test.tsx","blob":"349ccc090cf315b80498da98927d7099ee4072b3"},
+        {"path":"client/src/research/pages/public-brand-pages.test.tsx","blob":"40eb970b3eff4ac5562c5042eec34e44a57b4dc6"},
+        {"path":"client/src/research/pages/OrderEntryHub.test.tsx","blob":"c6a5c33a27bf960ac2380984afbe061558c7837e"},
+        {"path":"client/src/research/early-access/orderEntryIntent.test.ts","blob":"a9141213f790054c7bbe0ad6f76256d60614e7b9"},
+        {"path":"shared/research/order-entry.test.ts","blob":"7eee292aafdd756146ebd910a94a0af978dffea6"}]
+    steps:
+      - name: Initialize bounded evidence before prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/ea-p0-followon-focused-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -- "$evidence"
+          printf '%s\n' '{"schemaVersion":1,"qualificationPassed":false,"state":"PREREQUISITES_NOT_COMPLETED","testExecutionStarted":false,"expectedCases":null}' > "$evidence/result.json"
+          : > "$evidence/stdout.log"
+          printf 'EVIDENCE_DIR=%s\n' "$evidence" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20.19.0"
+          cache: npm
+
+      - name: Bind the exact source parent and workflow-only child
+        id: source
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          import {execFileSync} from 'node:child_process';
+          const dir = process.env.EVIDENCE_DIR;
+          const source = {schemaVersion: 1, sourceReady: false, expectedCases: null};
+          const write = () => fs.writeFileSync(path.join(dir, 'source.json'), JSON.stringify(source, null, 2) + '\n');
+          const require = (ok, code) => { if (!ok) throw new Error(code); };
+          const git = (...args) => execFileSync('git', args, {encoding: 'utf8', maxBuffer: 1024 * 1024}).trimEnd();
+          try {
+            require(process.version === 'v20.19.0' && process.platform === 'linux', 'EXACT_NODE_LINUX_REQUIRED');
+            require(execFileSync('npm', ['--version'], {encoding: 'utf8'}).trim() === '10.8.2', 'EXACT_NPM_REQUIRED');
+            const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+            const pr = event.pull_request;
+            require(process.env.GITHUB_EVENT_NAME === 'pull_request' && pr && Number.isSafeInteger(pr.number), 'PULL_REQUEST_EVENT_REQUIRED');
+            require(pr.base.repo.full_name === process.env.GITHUB_REPOSITORY && pr.head.repo.full_name === process.env.GITHUB_REPOSITORY, 'SAME_REPOSITORY_REQUIRED');
+            require(pr.base.ref === process.env.P0_BASE_BRANCH && pr.base.sha === process.env.P0_BASE_SHA, 'EXACT_BASE_REQUIRED');
+            require(pr.head.ref === process.env.P0_HEAD_BRANCH && /^[a-f0-9]{40}$/.test(pr.head.sha), 'DEDICATED_HEAD_REQUIRED');
+            const root = path.resolve(process.env.GITHUB_WORKSPACE);
+            require(fs.realpathSync(root) === root && git('rev-parse', '--show-toplevel') === root, 'PLAIN_WORKSPACE_REQUIRED');
+            const head = git('rev-parse', 'HEAD');
+            const tree = git('rev-parse', 'HEAD^{tree}');
+            const parents = git('show', '-s', '--format=%P', 'HEAD').split(' ').filter(Boolean);
+            require(head === pr.head.sha && parents.length === 1 && parents[0] === process.env.P0_SOURCE_SHA, 'EXACT_WORKFLOW_CHILD_REQUIRED');
+            require(git('rev-parse', process.env.P0_SOURCE_SHA + '^{tree}') === process.env.P0_SOURCE_TREE, 'ACCEPTED_PARENT_TREE_REQUIRED');
+            require(git('merge-base', process.env.P0_BASE_SHA, process.env.P0_SOURCE_SHA) === process.env.P0_BASE_SHA, 'BASE_ANCESTRY_REQUIRED');
+            const delta = execFileSync('git', ['diff', '--no-renames', '--name-status', '-z', process.env.P0_SOURCE_SHA, head], {encoding: 'utf8', maxBuffer: 16384}).split('\0');
+            require(delta.length === 3 && delta[0] === 'A' && delta[1] === process.env.P0_WORKFLOW_PATH && delta[2] === '', 'SOLE_ADDED_WORKFLOW_REQUIRED');
+            const workflowRow = git('ls-tree', head, '--', process.env.P0_WORKFLOW_PATH);
+            require(/^100644 blob [a-f0-9]{40}\t/.test(workflowRow), 'REGULAR_WORKFLOW_BLOB_REQUIRED');
+            require(git('status', '--porcelain=v1', '--untracked-files=all') === '', 'CLEAN_SOURCE_CHECKOUT_REQUIRED');
+            const targets = JSON.parse(process.env.P0_TARGETS_JSON);
+            require(Array.isArray(targets) && targets.length === 17 && new Set(targets.map(t => t.path)).size === 17, 'EXACT_SEVENTEEN_TARGETS_REQUIRED');
+            for (const t of targets) {
+              require(git('ls-tree', head, '--', t.path) === '100644 blob ' + t.blob + '\t' + t.path, 'SELECTED_TEST_BLOB_REQUIRED');
+              const file = path.join(root, t.path);
+              require(fs.lstatSync(file).isFile() && !fs.lstatSync(file).isSymbolicLink() && fs.realpathSync(file) === file, 'PLAIN_SELECTED_TEST_REQUIRED');
+            }
+            const lock = fs.readFileSync(path.join(root, 'package-lock.json'));
+            source.sourceReady = true;
+            Object.assign(source, {
+              repository: process.env.GITHUB_REPOSITORY, pullRequest: pr.number,
+              baseBranch: pr.base.ref, baseSha: pr.base.sha, headBranch: pr.head.ref,
+              executedHead: head, executedTree: tree, executedParents: parents,
+              acceptedApplicationHead: process.env.P0_SOURCE_SHA, acceptedApplicationTree: process.env.P0_SOURCE_TREE,
+              eventMergeSha: process.env.GITHUB_SHA, eventRef: process.env.GITHUB_REF,
+              workflowRef: process.env.GITHUB_WORKFLOW_REF, workflowSha: process.env.GITHUB_WORKFLOW_SHA,
+              workflowOnlyDelta: delta.slice(0, 2), selectedFiles: targets,
+              packageLockGitBlob: git('rev-parse', 'HEAD:package-lock.json'),
+              packageLockBytes: lock.length, packageLockSha256: crypto.createHash('sha256').update(lock).digest('hex'),
+              node: process.version, npm: '10.8.2', testExecutionStarted: false
+            });
+            write();
+          } catch (error) {
+            source.sourceReady = false;
+            source.refusal = /^[A-Z0-9_]+$/.test(error.message) ? error.message : 'SOURCE_GATE_OS_OR_METADATA_REFUSED';
+            write();
+            process.exitCode = 1;
+          }
+          NODE
+
+      - name: Install from the unchanged selected package lock
+        id: install
+        timeout-minutes: 5
+        run: npm ci --no-audit --no-fund
+
+      - name: Execute seventeen complete files and validate actual settled results
+        id: tests
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {spawnSync, execFileSync} from 'node:child_process';
+          const dir = process.env.EVIDENCE_DIR;
+          const source = JSON.parse(fs.readFileSync(path.join(dir, 'source.json'), 'utf8'));
+          const targets = JSON.parse(process.env.P0_TARGETS_JSON);
+          const root = path.resolve(process.env.GITHUB_WORKSPACE);
+          const result = {schemaVersion: 1, qualificationPassed: false, state: 'TEST_NOT_STARTED', testExecutionStarted: false, expectedCases: null, actualCounts: null, perFile: []};
+          const require = (ok, code) => { if (!ok) throw new Error(code); };
+          const safeCount = n => Number.isSafeInteger(n) && n >= 0;
+          const write = () => fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify(result, null, 2) + '\n');
+          let reportPath;
+          try {
+            require(source.sourceReady === true && process.version === 'v20.19.0', 'SOURCE_OR_NODE_CHANGED');
+            require(JSON.stringify(targets) === JSON.stringify(source.selectedFiles), 'TARGETS_CHANGED');
+            const work = path.join(process.env.RUNNER_TEMP, 'ea-p0-followon-work-' + process.env.GITHUB_RUN_ID + '-' + process.env.GITHUB_RUN_ATTEMPT);
+            fs.mkdirSync(work);
+            reportPath = path.join(work, 'results.json');
+            const args = ['--max-old-space-size=256', path.join(root, 'node_modules/vitest/vitest.mjs'), 'run',
+              ...targets.map(t => t.path), '--mode=test', '--maxWorkers=1', '--no-file-parallelism', '--no-cache',
+              '--execArgv=--max-old-space-size=256', '--allowOnly=false', '--retry=0',
+              '--reporter=default', '--reporter=json', '--outputFile.json=' + reportPath];
+            result.launchAttempted = true;
+            result.state = 'TEST_PROCESS_ATTEMPTED';
+            result.argv = [process.execPath, ...args];
+            write();
+            const child = spawnSync(process.execPath, args, {cwd: root, stdio: ['ignore', 'pipe', 'pipe'], encoding: null,
+              timeout: 180000, maxBuffer: 1024 * 1024, env: {...process.env, CI: 'true'}});
+            const combined = Buffer.concat([Buffer.from('[stdout]\n'), child.stdout || Buffer.alloc(0), Buffer.from('\n[stderr]\n'), child.stderr || Buffer.alloc(0)]);
+            const logLimit = 2 * 1024 * 1024;
+            fs.writeFileSync(path.join(dir, 'stdout.log'), combined.subarray(0, logLimit));
+            const codes = new Set(['ETIMEDOUT', 'ENOBUFS', 'ENOENT', 'EACCES', 'EPERM']);
+            result.testProcessStarted = Number.isInteger(child.pid) && child.pid > 0;
+            result.process = {pid: child.pid || null, exitCode: Number.isInteger(child.status) ? child.status : null,
+              signal: child.signal || null, errorCode: child.error ? (codes.has(child.error.code) ? child.error.code : 'OTHER') : null,
+              outputBytes: combined.length, outputTruncated: combined.length > logLimit};
+            // Preserve bounded raw reporter evidence even when the process or assertions failed.
+            const info = fs.lstatSync(reportPath);
+            require(info.isFile() && !info.isSymbolicLink() && info.size > 0 && info.size <= 8 * 1024 * 1024, 'BOUNDED_PLAIN_REPORT_REQUIRED');
+            const raw = fs.readFileSync(reportPath);
+            require(raw.length === info.size, 'REPORT_CHANGED_DURING_READ');
+            fs.writeFileSync(path.join(dir, 'vitest-results.json'), raw);
+            const report = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(raw));
+            const countKeys = ['numTotalTests', 'numPassedTests', 'numFailedTests', 'numPendingTests', 'numTodoTests',
+              'numTotalTestSuites', 'numPassedTestSuites', 'numFailedTestSuites', 'numPendingTestSuites'];
+            require(countKeys.every(k => safeCount(report[k])), 'REPORT_INTEGER_COUNTS_REQUIRED');
+            result.actualCounts = Object.fromEntries(countKeys.map(k => [k, report[k]]));
+            result.testExecutionStarted = Array.isArray(report.testResults) && report.testResults.some(f =>
+              Array.isArray(f.assertionResults) && f.assertionResults.some(c => c.status === 'passed' || c.status === 'failed'));
+            require(Array.isArray(report.testResults) && report.testResults.length === 17, 'SEVENTEEN_PHYSICAL_REPORT_GROUPS_REQUIRED');
+            const expected = new Map(targets.map(t => [path.join(root, t.path), t.path]));
+            const seen = new Set();
+            let total = 0;
+            for (const file of report.testResults) {
+              require(typeof file.name === 'string' && path.isAbsolute(file.name), 'ABSOLUTE_REPORTED_FILE_REQUIRED');
+              const physical = fs.realpathSync(file.name);
+              require(expected.has(physical) && path.resolve(file.name) === physical && !seen.has(physical), 'EXACT_DISTINCT_PHYSICAL_FILES_REQUIRED');
+              seen.add(physical);
+              require(Array.isArray(file.assertionResults) && file.assertionResults.length > 0, 'POSITIVE_CASES_PER_FILE_REQUIRED');
+              const statuses = {passed: 0, failed: 0, pending: 0, skipped: 0, todo: 0};
+              for (const c of file.assertionResults) {
+                require(Object.hasOwn(statuses, c.status), 'UNKNOWN_CASE_STATUS');
+                statuses[c.status]++;
+                require(typeof c.fullName === 'string' && c.fullName.trim() !== '' &&
+                  Array.isArray(c.failureMessages), 'SETTLED_CASE_IDENTITY_REQUIRED');
+              }
+              total += file.assertionResults.length;
+              result.perFile.push({path: expected.get(physical), reported: file.name, physical,
+                status: file.status, cases: file.assertionResults.length, statuses});
+              require(file.status === 'passed' && file.message === '' &&
+                statuses.passed === file.assertionResults.length &&
+                file.assertionResults.every(c => c.failureMessages.length === 0), 'FILE_OR_CASE_NOT_PASSED');
+            }
+            require(seen.size === 17 && total > 0 && report.numTotalTests === total &&
+              report.numPassedTests === total && report.numFailedTests === 0 &&
+              report.numPendingTests === 0 && report.numTodoTests === 0 &&
+              report.numTotalTestSuites > 0 && report.numPassedTestSuites === report.numTotalTestSuites &&
+              report.numFailedTestSuites === 0 && report.numPendingTestSuites === 0 &&
+              report.success === true, 'REPORT_COUNTS_OR_SUCCESS_REFUSED');
+            require(!report.snapshot || report.snapshot.failure !== true, 'SNAPSHOT_FAILURE');
+            require(child.status === 0 && child.signal === null && !child.error && combined.length <= logLimit, 'PROCESS_OR_CAPTURE_UNCONFIRMED');
+            const git = (...a) => execFileSync('git', a, {encoding: 'utf8', maxBuffer: 1024 * 1024}).trimEnd();
+            require(git('rev-parse', 'HEAD') === source.executedHead &&
+              git('rev-parse', 'HEAD^{tree}') === source.executedTree &&
+              git('status', '--porcelain=v1', '--untracked-files=all') === '', 'POST_TEST_SOURCE_CHANGED');
+            result.state = 'SEVENTEEN_COMPLETE_FILES_ALL_PASSED';
+            result.qualificationPassed = true;
+            result.scope = 'Synthetic ordinary DOM/unit tests only; no actual device, live account, cookie-bridge, production, deployment or provider qualification.';
+          } catch (error) {
+            result.qualificationPassed = false;
+            result.state = 'QUALIFICATION_REFUSED';
+            result.refusal = /^[A-Z0-9_]+$/.test(error.message) ? error.message : 'REPORT_PROCESS_OR_OS_REFUSED';
+          }
+          write();
+          console.log(JSON.stringify({qualificationPassed: result.qualificationPassed, state: result.state, actualCounts: result.actualCounts, physicalFiles: result.perFile.length}));
+          if (!result.qualificationPassed) process.exitCode = 1;
+          NODE
+
+      - name: Retain prerequisite outcomes without promoting skips
+        if: ${{ always() && env.EVIDENCE_DIR != '' }}
+        env:
+          SOURCE_OUTCOME: ${{ steps.source.outcome }}
+          INSTALL_OUTCOME: ${{ steps.install.outcome }}
+          TEST_OUTCOME: ${{ steps.tests.outcome }}
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const file = path.join(process.env.EVIDENCE_DIR, 'result.json');
+          const result = JSON.parse(fs.readFileSync(file, 'utf8'));
+          result.stepOutcomes = {source: process.env.SOURCE_OUTCOME, install: process.env.INSTALL_OUTCOME, tests: process.env.TEST_OUTCOME};
+          const complete = Object.values(result.stepOutcomes).every(v => v === 'success');
+          result.qualificationPassed = result.qualificationPassed === true && complete;
+          if (!complete) result.state = 'PREREQUISITE_OR_TEST_STEP_NOT_SUCCESSFUL';
+          fs.writeFileSync(file, JSON.stringify(result, null, 2) + '\n');
+          if (!result.qualificationPassed) process.exitCode = 1;
+          NODE
+
+      - name: Preserve bounded report and stdout on success or failure
+        if: ${{ always() && env.EVIDENCE_DIR != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ea-p0-followon-focused-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            ${{ env.EVIDENCE_DIR }}/source.json
+            ${{ env.EVIDENCE_DIR }}/result.json
+            ${{ env.EVIDENCE_DIR }}/vitest-results.json
+            ${{ env.EVIDENCE_DIR }}/stdout.log
