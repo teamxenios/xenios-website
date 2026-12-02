@@ -149,15 +149,26 @@ describe("public editorial page system", () => {
   });
 
   it.each([
-    ["FAQ", <Faq />],
-    ["How it works", <HowItWorks />],
-    ["About", <AboutResearch />],
-  ] as const)("keeps %s aligned with the nonclinical Care request boundary", async (_name, page) => {
+    ["FAQ", <Faq />, "section.container-x.section-y.rule-top", ["/earlyaccess", "/care/how-it-works", "/research/support"]],
+    ["How it works", <HowItWorks />, 'section[aria-labelledby="how-next"]', ["/earlyaccess", "/care/how-it-works"]],
+    ["About", <AboutResearch />, 'section[aria-labelledby="about-next"]', ["/earlyaccess", "/care/how-it-works"]],
+  ] as const)("routes %s discovery directly while preserving the clinical boundary", async (_name, page, selector, expectedLinks) => {
     const view = await renderPage(page);
-    expect(hrefs(view)).toContain("/care/schedule");
-    expect(view.textContent).toContain("Start Care request");
+    const next = view.querySelector(selector)!;
+    expect(next).not.toBeNull();
+    expect(hrefs(next)).toEqual(expectedLinks);
+    expect(next.querySelector('a[href="/earlyaccess"]')?.textContent).toBe("Browse Early Access");
+    expect(next.querySelector('a[href="/care/how-it-works"]')?.textContent).toBe("How Care works");
     expect(view.textContent).not.toContain("Begin clinical intake");
     expect(view.textContent).not.toContain("Xenios Care is available nationwide");
+  });
+
+  it("keeps Care information and partnership support beside direct Research discovery", async () => {
+    const view = await renderPage(<HowItWorks />);
+    const pathways = view.querySelector('section[aria-labelledby="pathway-choices"]')!;
+    expect(hrefs(pathways)).toEqual(["/care/how-it-works", "/earlyaccess", "/research/support"]);
+    expect(pathways.textContent).toContain("No request, product interest, or payment guarantees treatment or a prescription.");
+    expect(pathways.querySelector('a[href="/earlyaccess"]')?.textContent).toBe("Browse Early Access");
   });
 
   it("makes policy status discoverable without presenting draft or unconfirmed documents as approved", async () => {
@@ -181,6 +192,10 @@ describe("public editorial page system", () => {
     expect(view.querySelector("form")).toBeNull();
     expect(hrefs(view)).toContain("mailto:team@xeniostechnology.com");
     expect(hrefs(view)).toContain("/care");
+    const options = view.querySelector('section[aria-label="Research contact options"]')!;
+    expect(hrefs(options)).toEqual(["mailto:team@xeniostechnology.com", "/research/support", "/earlyaccess"]);
+    expect(options.querySelector('a[href="/earlyaccess"]')?.textContent).toBe("Browse Early Access");
+    expect(options.textContent).toContain("does not guarantee availability, treatment, or a prescription");
     expect(view.textContent).toContain("No response-time promise");
     expect(view.textContent).toContain("Do not email passwords");
   });
