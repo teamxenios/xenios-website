@@ -287,6 +287,54 @@ describe("mixed private request customer form source", () => {
       expect(fetcher).not.toHaveBeenCalled();
     } finally { vi.unstubAllGlobals(); }
   });
+  it.each([
+    ["HTTP 503", () => Promise.resolve({ ok: false, status: 503, json: async () => ({ ok: false, code: "unavailable" }) })],
+    ["the site-wide API 404", () => Promise.resolve({ ok: false, status: 404, json: async () => ({ message: "Not Found" }) })],
+    ["a failed connection", () => Promise.reject(new TypeError("Synthetic referral connection failure"))],
+  ] as const)("keeps the admitted request usable after an explicit referral check encounters %s",async(_name,reply)=>{
+    // Real ReferralCodeCheck/default adapter, synthetic transport only. No check runs on paste.
+    const fetcher=vi.fn().mockImplementationOnce(reply);
+    vi.stubGlobal("fetch",fetcher);
+    try {
+      const fixture=makeApi(),api={...fixture,config:async()=>({...await fixture.config(),optionalIntakeEnabled:true as const})};
+      await act(async()=>root.render(<CatalogAdmissionStandingContext.Provider value={{admitted:true,policyRevision:"a".repeat(64),referralEnabled:true,referralRevision:"10000000-0000-4000-8000-000000000002"}}>
+        <RequestIntentForm api={api} storage={sessionStorage}/></CatalogAdmissionStandingContext.Provider>));
+      await vi.waitFor(()=>expect(host.querySelector<HTMLInputElement>('input[name="referralChoice"][value="replace"]')).not.toBeNull());
+      await act(async()=>host.querySelector<HTMLInputElement>('input[name="referralChoice"][value="replace"]')!.click());
+      const code=[...host.querySelectorAll("label")].find(label=>label.textContent?.startsWith("Referral code"))!.querySelector("input")!;
+      await type(code,`${window.location.origin}/r/sam-xen1`);
+      expect(code.value).toBe("SAM-XEN1");
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(fixture.submit).not.toHaveBeenCalled();
+      const check=host.querySelector('[data-testid="referral-code-check"]')!;
+      await act(async()=>{
+        check.querySelector<HTMLButtonElement>("button")!.click();
+        await vi.waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(1));
+      });
+      await vi.waitFor(()=>expect(check.querySelector('[role="status"]')?.textContent)
+        .toBe("We can't check the code right now. You can still send your request."));
+      expect(fetcher).toHaveBeenCalledExactlyOnceWith("/api/research/referral/resolve",expect.objectContaining({
+        method:"POST",credentials:"same-origin",cache:"no-store",body:JSON.stringify({code:"SAM-XEN1"}),
+      }));
+      expect(check.querySelector<HTMLButtonElement>("button")!.disabled).toBe(false);
+      expect(check.querySelector("button")!.textContent).toBe("Check the code again");
+      expect(host.textContent).not.toContain("Code recognized and saved to your signed-in account.");
+      expect(code.value).toBe("SAM-XEN1");
+      expect(fixture.submit).not.toHaveBeenCalled();
+      // The optional check is not an admission, age, contact or agreement bypass.
+      await click("Add Synthetic research to quote cart");await click("Continue to details");
+      await fillBaseContact();await act(async()=>host.querySelector<HTMLInputElement>('input[name="age"]')!.click());
+      await act(async()=>host.querySelector("form")!.requestSubmit());
+      await act(async()=>host.querySelectorAll<HTMLInputElement>('fieldset input[type="checkbox"]').forEach(box=>box.click()));
+      await click("Submit Request");
+      expect(fixture.submit).toHaveBeenCalledTimes(1);
+      expect(fixture.submit.mock.calls[0][0].optionalIntake).toEqual({referralChoice:{mode:"replace",referralCode:"SAM-XEN1"}});
+      expect(fixture.recover).not.toHaveBeenCalled();
+      expect(host.textContent).toContain(reference);
+      // No bootstrap, capture, bind, hidden retry or other transport was sent.
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    } finally {vi.unstubAllGlobals();}
+  });
   it("reads only same-origin share links with a readable code; other text stays exactly as entered",()=>{
     const origin="https://xenios.example";
     expect(readReferralField(`${origin}/r/SAM-XEN1`,origin)).toEqual({value:"SAM-XEN1",note:"",fromLink:true});
