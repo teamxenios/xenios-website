@@ -13,6 +13,8 @@ import { RequestIntentReceipt as ReceiptView } from "./RequestIntentReceipt";
 import { readOrderRequestContinuity, selectOrderRequestDoor, useOrderRequestMode, type OrderRequestMode } from "./order-request-mode";
 import { forgetConfirmedReceipt, readConfirmedReceiptRecord } from "./request-intent-continuation";
 import { createRequestWorkflowApi } from "./request-workflow-api";
+import { CatalogBrowseOption } from "./RequestCatalogBrowser";
+import { EntryNavigationBoundary, useEntryDestination } from "../early-access/EntryNavigation";
 
 function browserStorage(): Storage | null { try { return window.sessionStorage; } catch { return null; } }
 
@@ -55,7 +57,9 @@ function OwnedOrderRequestEntry(props: Props & { mode: OrderRequestMode;
     <p>{kind === "blocked"
       ? "An earlier request needs support review. Do not create a replacement until staff check for duplicates."
       : "The current request path could not be confirmed. No new request was sent by this page. Contact support before a replacement."}</p>
-    <a href="/research/support">Contact support</a></section>;
+    <a href="/research/support">Contact support</a>
+    <CatalogBrowseOption policyAccepted={props.embedded ? props.continuationEnabled === true : undefined}
+      admissionRequired={props.mode.contactAdmissionRequired === true} /></section>;
   return <div data-testid={"request-door-" + kind}>
     {prior === "legacy" ? <p role="status">Continue your existing order-request attempt. Its key and recovery rules are unchanged; do not submit a replacement.</p> : null}
     {prior === "mixed" && props.mode.kind !== "mixed" ? <p role="status">An earlier private request may exist. Keep this attempt and contact support if its result cannot be confirmed. This page will not start a different request.</p> : null}
@@ -76,7 +80,8 @@ function OwnedOrderRequestEntry(props: Props & { mode: OrderRequestMode;
   </div>;
 }
 function OrderRequestEntryBody(props: Props & { closedIntakeFallback?: ReactNode }) {
-  const { member, memberToken, memberChecking, memberSessionStatus, recovery } = useResearch();
+  const { member, memberToken, memberChecking, memberSessionStatus, recovery, refreshMember } = useResearch();
+  const receiptTarget = useEntryDestination("receipt");
   const tokenRef = useRef(memberToken);
   tokenRef.current = memberToken;
   const workflowApi = useMemo(() => createRequestWorkflowApi(() => tokenRef.current), []);
@@ -105,8 +110,19 @@ function OrderRequestEntryBody(props: Props & { closedIntakeFallback?: ReactNode
     || (member !== null && !isResearchCartScope(member.cartScope));
   useEffect(() => { if (boundary) { const storage = browserStorage(); if (storage) forgetConfirmedReceipt(storage); } }, [boundary]);
   if (memberChecking || memberSessionStatus === "checking") return <p role="status">Checking your existing session...</p>;
-  if (recovery !== "none" || memberSessionStatus === "verification_failed") return <section role="alert">
-    <p>Complete secure account recovery or contact support before continuing this request.</p><a href="/research/support">Contact support</a></section>;
+  if (recovery !== "none" || memberSessionStatus === "verification_failed") return <section key={recovery + memberSessionStatus}>
+    <div role="alert">{recovery !== "none" ? <>
+      <p>Complete secure account recovery to use your account. Catalog browsing is separate and does not replace an earlier request.</p>
+      <a href="/research/reset-password">Continue secure account recovery</a>
+    </> : <>
+      <p>Your account could not be verified right now. This does not mean a password reset is required.</p>
+      <button type="button" onClick={() => void refreshMember?.()}>Retry account check</button>
+      <a href="/research/sign-in">Sign in</a>
+    </>} <a href="/research/support">Contact support</a></div>
+    {props.closedIntakeFallback === undefined && <CatalogBrowseOption
+      policyAccepted={props.embedded ? props.continuationEnabled === true : undefined}
+      admissionRequired={props.mode ? props.mode.contactAdmissionRequired === true : undefined} />}
+  </section>;
   if (owner === null) return <section role="alert">
     <p>Your account could not be confirmed for this request. Contact support before continuing.</p><a href="/research/support">Contact support</a></section>;
   if (props.closedIntakeFallback !== undefined) {
@@ -115,9 +131,9 @@ function OrderRequestEntryBody(props: Props & { closedIntakeFallback?: ReactNode
     // A retained attempt still owns the recovery path. A receipt is display-only.
     const receipt = storage && readOrderRequestContinuity(storage) === "none"
       ? readConfirmedReceiptRecord(storage, verifiedScope) : null;
-    return receipt ? <ReceiptView receipt={receipt} headingLevel={2} focusOnMount reopened workflowRead={workflowApi.owner} /> : props.closedIntakeFallback;
+    return receipt ? <ReceiptView receipt={receipt} headingLevel={2} reopened workflowRead={workflowApi.owner} /> : props.closedIntakeFallback;
   }
-  if (confirmed && verifiedScope === confirmed.scope) return <ReceiptView receipt={confirmed.receipt} recovered={confirmed.recovered} focusOnMount workflowRead={workflowApi.owner}
+  if (confirmed && verifiedScope === confirmed.scope) return <ReceiptView receipt={confirmed.receipt} recovered={confirmed.recovered} headingRef={receiptTarget} workflowRead={workflowApi.owner}
     headingLevel={props.embedded ? 2 : 1}
     onStartAnother={() => { const storage = browserStorage(); if (storage) forgetConfirmedReceipt(storage); setConfirmed(null); }} />;
   return <OwnedOrderRequestEntry key={owner} {...props} mode={props.mode ?? standaloneMode}
@@ -157,7 +173,9 @@ export function EarlyAccessCatalogHelp() {
 }
 
 export function OrderRequestEntry(props: Props) {
-  return <div className="xenios-ea-premium xenios-premium-request-entry">
+  const { member, memberSessionStatus, recovery } = useResearch();
+  const scope = [member?.cartScope ?? "guest", memberSessionStatus, recovery].join(":");
+  return <EntryNavigationBoundary scope={scope}><div className="xenios-ea-premium xenios-premium-request-entry">
     <OrderRequestEntryBody {...props} />
     <EarlyAccessCatalogHelp />
     <section className="card mt-6" aria-label="Catalog and ordering help">
@@ -166,5 +184,5 @@ export function OrderRequestEntry(props: Props) {
       <p>Sending a text does not submit this request. Do not include medical information or payment details.</p>
     </section>
     <EarlyAccessContactLinks />
-  </div>;
+  </div></EntryNavigationBoundary>;
 }

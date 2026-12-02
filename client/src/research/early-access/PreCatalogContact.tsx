@@ -3,6 +3,7 @@ import {
   CATALOG_COUNTRY_CODES, requiresRegionAndPostcode, type CatalogPostalAddress,
 } from "../../../../shared/research/assisted-order/admission-address";
 import { normalizeDeclaredReferralInput, type DeclaredReferralInput } from "../../../../shared/research/assisted-order/request-intent/referral-input";
+import { useEntryDestination, useEntryNavigation } from "./EntryNavigation";
 export type CatalogAdmissionView = Readonly<{
   admitted: boolean;
   policyRevision: string;
@@ -45,6 +46,8 @@ export function CatalogAdmissionGate({
   const scope = useRef<AbortController | null>(null);
   const [draft, setDraft] = useState<Input | null>(null);
   const [referralError, setReferralError] = useState("");
+  const navigation = useEntryNavigation();
+  const admissionHeading = useEntryDestination("admission");
 
   useEffect(() => {
     function hide() {
@@ -115,6 +118,7 @@ export function CatalogAdmissionGate({
       policyRevision: view.policyRevision,
       ...referral,
     };
+    const intent = navigation?.begin() ?? null;
     setPhase("saving");
     try {
       const result = await api.record(contact, signal);
@@ -126,6 +130,7 @@ export function CatalogAdmissionGate({
       setDraft(contact);
       setView(result);
       setPhase("ready");
+      navigation?.complete(intent, "catalog");
     } catch {
       if (!signal.aborted) setPhase("error");
     }
@@ -134,7 +139,8 @@ export function CatalogAdmissionGate({
   if (phase === "error") {
     return <div role="alert">We couldn’t confirm your catalog access. <button type="button" onClick={() => retry(i => i + 1)}>Check again</button></div>;
   }
-  if (!view) return <p role="status">Checking catalog access…</p>;
+  if (!view) return <section><h2 ref={admissionHeading} tabIndex={-1} className="xenios-entry-destination">Before you view the catalog</h2>
+    <p role="status">Checking catalog access…</p></section>;
   // Keep the same owner's draft mounted while a restore is pending. A changed
   // owner/policy revision remounts the entire subtree, even if both are admitted.
   return <div key={view.policyRevision} hidden={phase === "checking"}>
@@ -169,6 +175,7 @@ function ContactForm({ saving, retentionSeconds, referralEnabled, referralError,
   referralEnabled: boolean;
   onSubmit(event: FormEvent<HTMLFormElement>): void;
 }) {
+  const admissionHeading = useEntryDestination("admission");
   const noticeId = useId();
   const addressHeading = useId();
   const referralHelp = useId();
@@ -177,7 +184,7 @@ function ContactForm({ saving, retentionSeconds, referralEnabled, referralError,
   return <div className="xenios-order-page xenios-order-page--embedded xenios-ea-entry-contact">
     <form method="post" onSubmit={onSubmit} className="xenios-order-panel"
       aria-label="Contact information for catalog access" aria-describedby={noticeId} aria-busy={saving}>
-      <h2>Before you view the catalog</h2>
+      <h2 ref={admissionHeading} tabIndex={-1} className="xenios-entry-destination">Before you view the catalog</h2>
       <p id={noticeId}>
         We use your name, work email and postal address to give you access to the Early Access catalog.
         {expiryNotice(retentionSeconds)}

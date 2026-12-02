@@ -33,6 +33,8 @@ import { EARLY_ACCESS_REQUEST_CTA, finalRequestActionLabel } from "../early-acce
 import { PersistentRequestBar } from "./PersistentRequestBar";
 import { EarlyAccessCatalogNavigation, EarlyAccessContactLinks } from "../early-access/EarlyAccessContactLinks";
 import { CatalogContactDraftContext, CatalogAdmissionStandingContext, type CatalogContactDraft, type CatalogAdmissionView } from "../early-access/PreCatalogContact";
+import { EntryNavigationBoundary, useEntryDestination, useEntryNavigation } from "../early-access/EntryNavigation";
+import { CatalogBrowseOption } from "./RequestCatalogBrowser";
 
 import { REQUEST_GOALS, normalizeOptionalIntake, type RequestGoal, type ReferralChoice } from "../../../../shared/research/assisted-order/optional-intake";
 import { parseReferralSelector } from "../../../../shared/research/referral-v1";
@@ -208,32 +210,43 @@ type RequestIntentFormProps = Readonly<{ api?: RequestIntentApi; storage?: Stora
   /** A category link the route read once, before any intake or history change. It only pre-sets the catalog view. */
   entryCategory?: EarlyAccessCatalogCategory | null;
   /** The opaque owner this mount is keyed by. A reference confirmed earlier in this tab reopens only for the same owner. */
-  ownerKey?: string }>;
+  ownerKey?: string;
+  /** Existing server configuration, never admission or request authority. */
+  browseAdmissionRequired?: boolean }>;
 
 /** Reusable inside the existing customer shell. No new global Auth, cart, catalog or legal authority. */
 const CLINICAL_REVIEW_SENTENCE = "Clinical review required.";
 
 export function RequestIntentForm(props: RequestIntentFormProps) {
+  return <EntryNavigationBoundary scope={props.ownerKey ?? "unscoped"}><OwnedRequestIntentForm {...props} /></EntryNavigationBoundary>;
+}
+
+function OwnedRequestIntentForm(props: RequestIntentFormProps) {
   // "Start another request" remounts the session, so every selection, contact
   // draft, acknowledgment and frozen attempt of the confirmed request is gone.
   const [generation, setGeneration] = useState(0);
+  const navigation = useEntryNavigation();
   const admissionContact = useContext(CatalogContactDraftContext);
   const admissionStanding = useContext(CatalogAdmissionStandingContext);
   // Like the admission contact, a category link applies to the first session only, so a view the
   // customer cleared does not come back on "Start another request".
-  return <RequestIntentFormSession key={generation} {...props} focusHeadingOnMount={generation > 0}
+  return <RequestIntentFormSession key={generation} {...props}
     entryCategory={generation === 0 ? props.entryCategory : null}
     admissionContact={generation === 0 ? admissionContact : null}
     admissionStanding={generation === 0 ? admissionStanding : null}
     presentationStanding={admissionStanding?.admitted === true}
-    onStartAnother={() => setGeneration((value) => value + 1)} />;
+    onStartAnother={() => {
+      const intent = navigation?.begin() ?? null;
+      setGeneration((value) => value + 1);
+      navigation?.complete(intent, "catalog");
+    }} />;
 }
 
 function RequestIntentFormSession({
   api = defaultApi, storage = browserStorage(), embedded = false, continuationEnabled = true, onStepChange, entryIntent, entryCategory, onConfirmedReceipt,
-  ownerKey = "unscoped", onStartAnother, focusHeadingOnMount = false, onAgreementStandingRequired, onCatalogPresentationChange, admissionContact, admissionStanding, presentationStanding,
+  ownerKey = "unscoped", onStartAnother, onAgreementStandingRequired, onCatalogPresentationChange, admissionContact, admissionStanding, presentationStanding, browseAdmissionRequired = false,
 }: RequestIntentFormProps & Readonly<{
-  onStartAnother: () => void; focusHeadingOnMount?: boolean; admissionContact: CatalogContactDraft | null;
+  onStartAnother: () => void; admissionContact: CatalogContactDraft | null;
   admissionStanding: CatalogAdmissionView | null;
   /** Current gate standing survives the deliberate clearing of old contact/referral prefills. */
   presentationStanding: boolean;
@@ -241,7 +254,7 @@ function RequestIntentFormSession({
   // Only the public guest mount has non-sticky chrome. Member shells retain their
   // current layout and own sticky-header behavior.
   const compactGuestCatalog = embedded && ownerKey === "early-access-session";
-  const catalogStartRef = useRef<HTMLHeadingElement>(null);
+  const catalogStartRef = useRef<HTMLHeadingElement | null>(null);
   const catalogSearchRef = useRef<HTMLInputElement>(null);
   const pendingLastRemovalFocus = useRef(false);
   const pendingCatalogAddFocus = useRef<{ key: string; trigger: HTMLButtonElement } | null>(null);
@@ -330,9 +343,25 @@ function RequestIntentFormSession({
   const hcgHoldConfirmed = useRef(false);
   const mounted = useRef(true);
   const heading = catalogStartRef;
-  const focusedAdmittedCatalog = useRef(false);
-  const contactHeading = useRef<HTMLHeadingElement>(null);
-  const previousFocusState = useRef({ step, receipt });
+  const navigation = useEntryNavigation();
+  const catalogTarget = useEntryDestination("catalog");
+  const contactTarget = useEntryDestination("contact");
+  const reviewTarget = useEntryDestination("review");
+  const receiptTarget = useEntryDestination("receipt");
+  const stepIntent = useRef<ReturnType<NonNullable<typeof navigation>["begin"]> | null>(null);
+  function moveToStep(next: "products" | "contact" | "review") {
+    stepIntent.current = navigation?.begin() ?? null;
+    setStep(next);
+    navigation?.complete(stepIntent.current, next === "products" ? "catalog" : next);
+  }
+  const setCatalogHeading = useCallback((node: HTMLHeadingElement | null) => {
+    heading.current = node;
+    catalogTarget(step === "products" ? node : null);
+  }, [catalogTarget, step]);
+  const setReceiptHeading = useCallback((node: HTMLHeadingElement | null) => {
+    heading.current = node;
+    receiptTarget(node);
+  }, [receiptTarget]);
   const [hintItem, setHintItem] = useState<RequestIntentCatalogItem | null>(null);
   const [hintChecked, setHintChecked] = useState(false);
   const hintKey = entryIntent ? JSON.stringify(entryIntent) : "";
@@ -427,15 +456,6 @@ function RequestIntentFormSession({
   const requirements = config ? requiredAcknowledgmentEntries(config, selections.some(({ item }) => item.researchUseOnly)) : [];
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
-    const changed = previousFocusState.current.step !== step || previousFocusState.current.receipt !== receipt;
-    previousFocusState.current = { step, receipt };
-    // Initial focus belongs to the surrounding access/agreement shell. Move it
-    // only after a customer changes step or confirms an existing saved request.
-    if (changed) heading.current?.focus();
-  }, [step, receipt]);
-  // A session started by the customer's own "Start another request" receives focus like any step change.
-  useEffect(() => { if (focusHeadingOnMount) heading.current?.focus(); }, [focusHeadingOnMount]);
-  useEffect(() => {
     if (!pendingLastRemovalFocus.current || selected.size !== 0) return;
     pendingLastRemovalFocus.current = false;
     // Both the card Remove and the inline-summary Remove disappear here.
@@ -447,19 +467,6 @@ function RequestIntentFormSession({
     onCatalogPresentationChange?.(confirmedCatalogPresentation);
     return () => onCatalogPresentationChange?.(false);
   }, [confirmedCatalogPresentation, onCatalogPresentationChange]);
-  useEffect(() => {
-    if (!onCatalogPresentationChange || !confirmedCatalogPresentation || focusedAdmittedCatalog.current
-      || step !== "products" || restored || reopened || receipt || focusHeadingOnMount) return;
-    // Let the parent remove its introduction first. Catalog loading is a
-    // separate state; this transition never waits for, or initiates, another read.
-    const frame = requestAnimationFrame(() => {
-      if (!heading.current) return;
-      focusedAdmittedCatalog.current = true;
-      heading.current.focus({ preventScroll: true });
-      heading.current.scrollIntoView?.({ block: "start", behavior: "auto" });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [confirmedCatalogPresentation, onCatalogPresentationChange, step, restored, reopened, receipt, focusHeadingOnMount]);
   useEffect(() => {
     if (restored || reopened) return;
     let current = true;
@@ -509,6 +516,7 @@ function RequestIntentFormSession({
 
   async function recover() {
     if (!restored || !storage || locked.current) return;
+    const intent = navigation?.begin() ?? null;
     locked.current = true; setBusy(true);
     try {
       const saved = await api.recover(restored.key);
@@ -518,6 +526,7 @@ function RequestIntentFormSession({
       setReceipt(saved); setError("");
       rememberConfirmedReceipt(storage, ownerKey, saved);
       onConfirmedReceipt?.(saved, true);
+      navigation?.complete(intent, "receipt");
     } catch { if (mounted.current) setError(REQUEST_INTENT_RECOVERY_NOTICE); }
     finally { locked.current = false; if (mounted.current) setBusy(false); }
   }
@@ -547,11 +556,12 @@ function RequestIntentFormSession({
         ageConfirmed: true, shippingAddress, billingSameAsShipping: billingSame,
         billingAddress: billingSame ? shippingAddress : address("billing") });
       setContactDraft(null);
-      setStep("review"); setError("");
+      moveToStep("review"); setError("");
     } catch { setError("Complete the required contact and address fields."); }
   }
   async function submit() {
     if (locked.current || !storage || !config || !contact || !continuationEnabled || requirementsNeedRefresh) return;
+    const intent = navigation?.begin() ?? null;
     locked.current = true; setBusy(true);
     let firstPost = false;
     let sentSnapshot: typeof frozen.current = null;
@@ -584,6 +594,7 @@ function RequestIntentFormSession({
         // Display continuity only; the marker above is already cleared and the server holds the request.
         rememberConfirmedReceipt(storage, ownerKey, saved);
         onConfirmedReceipt?.(saved);
+        navigation?.complete(intent, "receipt");
       }
     } catch (error) {
       if (sentSnapshot && frozen.current === sentSnapshot && isKnownIntentPrewriteRefusal(error)
@@ -690,7 +701,7 @@ function RequestIntentFormSession({
       .find(node => !(node as HTMLButtonElement).disabled && node.tabIndex >= 0 && !node.closest("[hidden], [inert]"));
     target?.focus();
   };
-  if (receipt) return <ReceiptView receipt={receipt} headingRef={heading} headingLevel={embedded ? 2 : 1}
+  if (receipt) return <ReceiptView receipt={receipt} headingRef={setReceiptHeading} headingLevel={embedded ? 2 : 1}
     reopened={receipt === reopened} recovered={restored !== null} workflowRead={api.workflow}
     onStartAnother={() => { if (storage) forgetConfirmedReceipt(storage); onStartAnother(); }} />;
 
@@ -699,6 +710,7 @@ function RequestIntentFormSession({
     <p>{REQUEST_INTENT_RECOVERY_NOTICE}</p>{error && <p role="alert">{error}</p>}
     <button className="xenios-order-button" disabled={busy} onClick={() => void recover()}>Check saved request</button>
     <a href="/research/support">Contact support before a replacement</a>
+    <CatalogBrowseOption policyAccepted={continuationEnabled} admissionRequired={browseAdmissionRequired} />
     <EarlyAccessContactLinks compact /></section>;
 
   // Keep the form mounted during reacceptance so in-memory selections and an
@@ -745,7 +757,7 @@ function RequestIntentFormSession({
       setMobileSummaryOpen(true);
       requestAnimationFrame(() => document.getElementById(requestSummaryId)?.focus());
     } : undefined} />
-    <header className="xenios-order-hero"><Heading ref={heading} tabIndex={-1}
+    <header className="xenios-order-hero"><Heading ref={setCatalogHeading} tabIndex={-1}
       id={showEarlyAccessGuide ? "early-access-catalog" : undefined} className="xenios-order-catalog-start">
       {onCatalogPresentationChange && step === "products" ? "Browse the catalog" : "Build your request"}</Heading>
       <p>{REQUEST_INTENT_NOTICE}</p>
@@ -995,12 +1007,12 @@ function RequestIntentFormSession({
           </li>)}
         </ul>}
         <p className="xenios-order-small">A request is not an approved order. Final quantities, prices and availability require review.</p>
-        <button className="xenios-order-button" disabled={!selected.size || !config || !storage || !continuationEnabled} onClick={() => { setStep("contact"); setError(""); }}>{EARLY_ACCESS_REQUEST_CTA.details}</button>
+        <button className="xenios-order-button" disabled={!selected.size || !config || !storage || !continuationEnabled} onClick={() => { moveToStep("contact"); setError(""); }}>{EARLY_ACCESS_REQUEST_CTA.details}</button>
         </div>
       </aside></div>
     </>}
     {step === "contact" && <form id={contactFormId} onSubmit={captureContact}>
-      <h2 ref={contactHeading} tabIndex={-1}>Contact details</h2>
+      <h2 ref={contactTarget} tabIndex={-1}>Contact details</h2>
       {admissionContact && <p>Review the details from your catalog access form. You can edit them before sending your request.</p>}
       <div className="xenios-order-grid"><label>Full legal name<input name="name" required autoComplete="name" maxLength={200} defaultValue={contactValue("name", contact?.fullLegalName ?? admissionContact?.fullLegalName ?? "")} /></label>
         <label>Email<input name="email" type="email" required autoComplete="email" maxLength={320} defaultValue={contactValue("email", contact?.email ?? admissionContact?.email ?? "")} /></label>
@@ -1016,10 +1028,10 @@ function RequestIntentFormSession({
       <div className="xenios-order-actions"><button type="button" onClick={(event) => {
         const form = event.currentTarget.form;
         if (!form) return;
-        rememberContactDraft(form); setStep("products");
+        rememberContactDraft(form); moveToStep("products");
       }}>Back to products</button><button className="xenios-order-button" type="submit">{EARLY_ACCESS_REQUEST_CTA.finalReview}</button></div>
     </form>}
-    {step === "review" && <section className="xenios-order-panel"><h2>{EARLY_ACCESS_REQUEST_CTA.finalHeading}</h2>
+    {step === "review" && <section className="xenios-order-panel"><h2 ref={reviewTarget} tabIndex={-1}>{EARLY_ACCESS_REQUEST_CTA.finalHeading}</h2>
       <p>{hasFrozenAttempt
         ? "If the result is unconfirmed, choose Retry same request to send the original details again."
         : "Check your items and contact details, then choose " + EARLY_ACCESS_REQUEST_CTA.submit + ". The team will review your request before any approval or payment."}</p>
@@ -1044,7 +1056,7 @@ function RequestIntentFormSession({
           })} />{entry.label}</label>; })}</fieldset>
       <p>{REQUEST_INTENT_NOTICE}</p><p>Delivery dates are not guaranteed by this request. The team must confirm any proposed arrival date after review.</p>
       <div className="xenios-order-actions">
-        <button disabled={busy || frozen.current !== null} onClick={() => { setAcknowledged(new Set()); setStep("products"); }}>Edit selection</button>
+        <button disabled={busy || frozen.current !== null} onClick={() => { setAcknowledged(new Set()); moveToStep("products"); }}>Edit selection</button>
         <button className="xenios-order-button" disabled={busy || !continuationEnabled || !requirements.length || requirements.some((entry) => !acknowledged.has(agreementRequirementKey(entry)))}
           onClick={() => void submit()}>{finalRequestActionLabel(hasFrozenAttempt, busy && hasFrozenAttempt)}</button>
       </div><a href="/research/support">Contact support</a>
@@ -1058,10 +1070,10 @@ function RequestIntentFormSession({
       lines={selections.map(({ item, quantity }) => ({ key: catalogItemKey(item),
         name: item.productName, specification: rowSpecification(item, item.variantId), quantity }))}
       contactFormId={contactFormId}
-      focusContactHeading={() => contactHeading.current?.focus()}
+      focusContactHeading={() => navigation?.complete(stepIntent.current, "contact")}
       onContinue={() => {
         if (!selected.size || !config || !storage || !continuationEnabled || busy || requirementsNeedRefresh) return;
-        setStep("contact"); setError("");
+        moveToStep("contact"); setError("");
       }}
       onSubmit={() => void submit()} />}
   </section>;

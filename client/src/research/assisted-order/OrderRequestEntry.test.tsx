@@ -116,7 +116,8 @@ describe("actual front-door selection and preservation (child form boundary stub
     await render(<OrderRequestEntry mode={{ kind: "mixed" }} />);
     expect(container.querySelector('[data-testid="mixed-form"]')).toBeNull();
     expect(container.textContent).toContain("Complete secure account recovery");
-    expect(container.querySelector("a")?.getAttribute("href")).toBe("/research/support");
+    expect(container.querySelector('a[href="/research/support"]')).toBeTruthy();
+    expect(container.querySelector('a[href="/research/reset-password"]')).toBeTruthy();
   });
 });
 
@@ -193,7 +194,8 @@ for (const entry of ["door", "private-entry"] as const) {
       await mount();
       expect(container.textContent).toContain("Complete secure account recovery");
       expect(container.querySelector(selector)).toBeNull();
-      expect(container.querySelector("a")?.getAttribute("href")).toBe("/research/support");
+      expect(container.querySelector('a[href="/research/support"]')).toBeTruthy();
+      expect(container.querySelector('a[href="/research/reset-password"]')).toBeTruthy();
     });
     it("retains a confirmed owner across token-only refresh and remounts for another canonical scope", async () => {
       auth.memberSessionStatus = "authenticated";
