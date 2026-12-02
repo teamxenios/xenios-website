@@ -124,6 +124,10 @@ describe("OrderEntryHub", () => {
   it("uses canonical destinations and never deep-links a fresh browser past Early Access bootstrap", async () => {
     await renderPage();
     expect(href("quick_early_access")).toBe("/earlyaccess");
+    const quickCard = container!.querySelector('[data-testid="order-mode-quick_early_access"]');
+    expect(quickCard?.querySelector("h2")?.textContent).toBe("Quick Research request");
+    expect(quickCard?.textContent).toContain("required acknowledgment and contact steps before browsing");
+    expect(quickCard?.textContent).toContain("Any payment happens in a separate authorized step after review.");
     expect(returnTo("member_account")).toBe("/research/member/catalog");
     expect(returnTo("resume_or_track")).toBe("/research/account/orders");
     expect(href("assisted_or_volume")).toBe("/research/early-access");

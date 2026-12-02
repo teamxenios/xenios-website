@@ -54,9 +54,9 @@ export const ORDER_ENTRY_MODES: readonly OrderEntryMode[] = [
   {
     id: "quick_early_access",
     eyebrow: "Lightest supported Research path",
-    title: "Quick Research order",
+    title: "Quick Research request",
     summary:
-      "Browse through the existing passwordless Early Access session and continue into its canonical request or order flow.",
+      "Browse eligible listings in Early Access and submit a request for team review.",
     audience:
       "First-time or returning Research customers who want the lightest supported way to begin.",
     requiredInformation: [
@@ -67,9 +67,9 @@ export const ORDER_ENTRY_MODES: readonly OrderEntryMode[] = [
     accountRequirement:
       "No full member account is required to browse or begin. The server creates a bounded Early Access browser session.",
     nextStep:
-      "Open Early Access, complete its policy and session step, then choose the action the server currently authorizes.",
+      "Open Early Access and complete the required acknowledgment and contact steps before browsing.",
     paymentTiming:
-      "Not on entry. Payment appears only when the authorized flow supplies a current method or instructions.",
+      "Any payment happens in a separate authorized step after review.",
     statusLocation:
       "A server-confirmed reference and its bounded status experience appear after a valid submission in the authorized browser.",
     humanSupport:
