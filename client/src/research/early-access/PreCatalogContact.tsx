@@ -137,10 +137,12 @@ export function CatalogAdmissionGate({
   }
 
   if (phase === "error") {
-    return <div role="alert">We couldn’t confirm your catalog access. <button type="button" onClick={() => retry(i => i + 1)}>Check again</button></div>;
+    return <section><h2 ref={admissionHeading} tabIndex={-1} className="xenios-entry-destination">Catalog access needs attention</h2>
+      <div role="alert">We couldn’t confirm your catalog access. <button type="button" onClick={() => retry(i => i + 1)}>Check again</button></div></section>;
   }
-  if (!view) return <section><h2 ref={admissionHeading} tabIndex={-1} className="xenios-entry-destination">Before you view the catalog</h2>
-    <p role="status">Checking catalog access…</p></section>;
+  // Loading is not the destination. Keep an explicit success intent pending
+  // until the actual required contact, admitted catalog, or actionable error mounts.
+  if (!view) return <p role="status">Checking catalog access…</p>;
   // Keep the same owner's draft mounted while a restore is pending. A changed
   // owner/policy revision remounts the entire subtree, even if both are admitted.
   return <div key={view.policyRevision} hidden={phase === "checking"}>

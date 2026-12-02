@@ -203,6 +203,7 @@ function stubFetch(options: {
   recovery?: "saved" | "missing" | "malformed" | "error";
   submit?: "saved";
   contactAdmission?: "required" | "admitted";
+  admissionStatusRead?: () => Promise<Response>;
 }) {
   let sessionIssued = false;
   let sessionReads = 0;
@@ -284,6 +285,7 @@ function stubFetch(options: {
         })) });
     }
     if (path.endsWith("/request-intents/admission")) {
+      if (options.admissionStatusRead) return options.admissionStatusRead();
       return jsonResponse({ admitted: contactAdmitted, policyRevision: "a".repeat(64), retentionSeconds: 7200 });
     }
     if (path.includes("/request-intents/catalog")) {
@@ -828,7 +830,9 @@ describe("the login-free request-only entry", () => {
     const fetch = stubFetch({ bridgeEnabled: true, mixedMode: "on" });
     await renderStorefront(true);
 
-    expect(container.textContent).toContain("Complete secure account recovery or contact support");
+    expect(container.textContent).toContain("Your account could not be verified right now. This does not mean a password reset is required.");
+    expect([...container.querySelectorAll("button")].some(button => button.textContent === "Retry account check")).toBe(true);
+    expect([...container.querySelectorAll("button")].some(button => button.textContent === "Browse the catalog")).toBe(true);
     expect(fallbackSupport()?.textContent).toBe("Contact support");
     expectNoCatalogPresentation();
     expect(container.querySelector("#early-access-catalog")).toBeNull();
@@ -1528,6 +1532,47 @@ describe("returning-visitor independent browsing and explicit admission navigati
     await renderStorefront(true);
     expect(container.textContent).toContain("Check your earlier request");
     expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(marker); expect(requestWrites(fetch)).toHaveLength(1);
+  });
+
+  it.each(["contact", "catalog", "error"] as const)("waits beyond the first RAF for delayed admission %s, then focuses its durable destination once", async outcome => {
+    let finishRead!: (response: Response) => void;
+    const pending = new Promise<Response>(resolve => { finishRead = resolve; });
+    const fetch = stubFetch({ bridgeEnabled: false, mixedMode: "on", agreement: "required", contactAdmission: "required", admissionStatusRead: () => pending });
+    const frames = new Map<number, FrameRequestCallback>(); let serial = 0;
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.set(++serial, callback); return serial; });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => { frames.delete(id); });
+    const flush = async () => act(async () => {
+      const callbacks = [...frames.values()]; frames.clear();
+      for (const callback of callbacks) callback(0);
+    });
+    const previous = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+    const scroll = vi.fn(); Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scroll });
+    try {
+      await renderStorefront(true);
+      const checkbox = container.querySelector<HTMLInputElement>('[data-testid="early-access-agreement-checkbox"]')!;
+      expect(checkbox).toBeTruthy(); await act(async () => checkbox.click());
+      const accept = container.querySelector<HTMLButtonElement>('[data-testid="early-access-agreement-submit"]')!;
+      expect(accept).toBeTruthy(); accept.focus(); await act(async () => accept.click()); await settleStorefront();
+      expect(container.textContent).toContain("Checking catalog access");
+      expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/request-intents/admission"))).toHaveLength(1);
+      // The response is still pending when this frame is explicitly delivered.
+      await flush(); expect(scroll).not.toHaveBeenCalled();
+      expect(container.querySelector('section[aria-label="Read-only catalog"]')).toBeNull();
+      await act(async () => finishRead(outcome === "error" ? jsonResponse({ error: "temporarily_unavailable" }, 503)
+        : jsonResponse({ admitted: outcome === "catalog", policyRevision: "a".repeat(64), retentionSeconds: 7200 })));
+      await settleStorefront(); await flush();
+      expect(document.activeElement?.textContent).toBe(outcome === "contact" ? "Before you view the catalog"
+        : outcome === "catalog" ? "Browse the catalog" : "Catalog access needs attention");
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll).toHaveBeenCalledWith({ block: "start", behavior: "instant" });
+      await settleStorefront(); await flush(); expect(scroll).toHaveBeenCalledTimes(1);
+      expect(requestWrites(fetch)).toHaveLength(0);
+      expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([url]) => String(url)))
+        .toEqual(["/api/research/early-access/agreements/accept"]);
+    } finally {
+      if (previous) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", previous);
+      else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
   });
 
   it.each([true, false])("moves explicit policy then contact success to the next mounted heading (requestOnly=%s), not on later search", async requestOnly => {
