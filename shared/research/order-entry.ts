@@ -75,7 +75,7 @@ export const ORDER_ENTRY_MODES: readonly OrderEntryMode[] = [
     humanSupport:
       "Research contact remains available if the automated path cannot complete the request.",
     actionLabel: "Open Quick Early Access",
-    href: "/research/early-access",
+    href: "/earlyaccess",
     primary: true,
     lane: "research",
     accountDestination: false,

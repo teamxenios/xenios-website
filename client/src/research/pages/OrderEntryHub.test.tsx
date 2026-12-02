@@ -123,7 +123,7 @@ describe("OrderEntryHub", () => {
 
   it("uses canonical destinations and never deep-links a fresh browser past Early Access bootstrap", async () => {
     await renderPage();
-    expect(href("quick_early_access")).toBe("/research/early-access");
+    expect(href("quick_early_access")).toBe("/earlyaccess");
     expect(returnTo("member_account")).toBe("/research/member/catalog");
     expect(returnTo("resume_or_track")).toBe("/research/account/orders");
     expect(href("assisted_or_volume")).toBe("/research/early-access");
@@ -144,6 +144,7 @@ describe("OrderEntryHub", () => {
       .toContain("Checking for a Research account");
     expect(action("member_account").tagName).toBe("BUTTON");
     expect((action("member_account") as HTMLButtonElement).disabled).toBe(true);
+    expect(href("quick_early_access")).toBe("/earlyaccess");
 
     await renderPage();
     expect(container!.querySelector('[data-testid="order-account-state"]')?.textContent)
@@ -200,6 +201,7 @@ describe("OrderEntryHub", () => {
     expect(action("member_account").textContent).toContain(
       "Sign in again to continue",
     );
+    expect(href("quick_early_access")).toBe("/earlyaccess");
     expect(returnTo("member_account")).toBe("/research/member/catalog");
   });
 
@@ -240,11 +242,24 @@ describe("OrderEntryHub", () => {
     const memberPath = `/research/member/catalog/research_vials/alpha?variant=mov_alpha&qty=${quantity}&intent=assisted_order`;
     for (const requested of [search, `?returnTo=${encodeURIComponent(memberPath)}`]) {
       await renderPage({}, requested);
-      expect(href("quick_early_access")).toBe(`/research/early-access${search}`);
+      expect(href("quick_early_access")).toBe(`/earlyaccess${search}`);
       expect(href("assisted_or_volume")).toBe(`/research/early-access${search}`);
       expect(returnTo("member_account")).toBe(memberPath);
     }
   });
+
+  it.each(["buy_now", "assisted_order", "request_quote"] as const)(
+    "keeps the validated %s selection on canonical Quick discovery",
+    async (intent) => {
+      const search = `?family=research_vials&slug=alpha&variant=mov_alpha&qty=7&intent=${intent}`;
+      const memberPath = `/research/member/catalog/research_vials/alpha?variant=mov_alpha&qty=7&intent=${intent}`;
+      for (const requested of [search, `?returnTo=${encodeURIComponent(memberPath)}`]) {
+        await renderPage({}, requested);
+        expect(href("quick_early_access")).toBe(`/earlyaccess${search}`);
+        expect(href("assisted_or_volume")).toBe(`/research/early-access${search}`);
+      }
+    },
+  );
 
   it("routes carried Care selections to Care without Research preselection", async () => {
     await renderPage({}, "?family=clinical_formulations_503a&slug=clinical&variant=mov_care&qty=1&intent=care");
@@ -268,7 +283,7 @@ describe("OrderEntryHub", () => {
     await renderPage({}, search);
     expect(returnTo("member_account")).toBe("/research/member/catalog");
     expect(returnTo("resume_or_track")).toBe("/research/account/orders");
-    expect(href("quick_early_access")).toBe("/research/early-access");
+    expect(href("quick_early_access")).toBe("/earlyaccess");
     expect(href("assisted_or_volume")).toBe("/research/early-access");
     for (const link of container!.querySelectorAll("a")) {
       expect(link.getAttribute("href") ?? "").not.toMatch(
