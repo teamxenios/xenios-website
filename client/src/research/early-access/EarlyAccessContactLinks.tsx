@@ -7,7 +7,7 @@ import "./premium-early-access.css";
 export function EarlyAccessContactLinks({ compact = false }: Readonly<{ compact?: boolean }>) {
   const headingId = useId();
   const content = <>
-    <p className="xenios-premium-muted">Book a team conversation or contact a person. Booking is not a medical appointment. Keep medical and payment details out of email.</p>
+    <p className="xenios-premium-muted">Book a team conversation or contact support. Booking is not a medical appointment. Keep medical and payment details out of email.</p>
     <div className="xenios-premium-contacts__groups">
       {(["Explore", "People", "Follow"] as const).map(group => <div key={group}>
         <p className="xenios-premium-eyebrow">{group}</p>
