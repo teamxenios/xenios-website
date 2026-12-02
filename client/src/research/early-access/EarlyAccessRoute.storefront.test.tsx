@@ -402,10 +402,10 @@ describe("the login-free request-only entry", () => {
     const help = container.querySelector('[data-testid="quick-order-outer-help"]');
     expect(help?.getAttribute("aria-label")).toBe("Catalog and ordering help");
     const link = help?.querySelector("a");
-    expect(link?.getAttribute("href")).toBe("sms:+17374186381");
-    expect(link?.textContent).toBe("Text 737-418-6381");
-    expect(container.querySelectorAll('a[href="sms:+17374186381"]')).toHaveLength(1);
-    expect(help?.textContent).toContain("Sending a text does not submit this request, place an order, confirm availability or approve treatment.");
+    expect(link?.getAttribute("href")).toBe("/research/support");
+    expect(link?.textContent).toBe("Contact support");
+    expect(container.querySelectorAll('a[href^="sms:"], a[href^="tel:"]')).toHaveLength(0);
+    expect(help?.textContent).toContain("Contacting support does not submit this request, place an order, confirm availability or approve treatment.");
     expect(help?.textContent).toContain("Do not include medical information or payment details.");
     const support = fallbackSupport();
     if (support) expect(support.compareDocumentPosition(help!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -442,7 +442,7 @@ describe("the login-free request-only entry", () => {
     expect(container.querySelector('[data-testid="request-door-mixed"]')).toBeNull();
     expect(container.querySelector('[data-testid="quick-order-agreement-mount"]')).toBeNull();
     expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
-    const link = container.querySelector<HTMLAnchorElement>('a[href="sms:+17374186381"]')!;
+    const link = container.querySelector<HTMLAnchorElement>('[data-testid="quick-order-outer-help"] a[href="/research/support"]')!;
     const beforeFetches = fetch.mock.calls.length;
     const beforeLocation = window.location.href;
     const storageWrite = vi.spyOn(Storage.prototype, "setItem");

@@ -180,8 +180,8 @@ export function OrderRequestEntry(props: Props) {
     <EarlyAccessCatalogHelp />
     <section className="card mt-6" aria-label="Catalog and ordering help">
       <h2>Need help with the catalog or ordering?</h2>
-      <p>Text <a href="sms:+17374186381">737-418-6381</a> or <a href="/research/support">contact Support</a>.</p>
-      <p>Sending a text does not submit this request. Do not include medical information or payment details.</p>
+      <p><a href="/research/support">Contact support</a> for help with the catalog or your request.</p>
+      <p>Contacting support does not submit this request. Do not include medical information or payment details.</p>
     </section>
     <EarlyAccessContactLinks />
   </div></EntryNavigationBoundary>;

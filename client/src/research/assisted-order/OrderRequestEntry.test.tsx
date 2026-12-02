@@ -126,15 +126,15 @@ describe.each([false, true])("catalog and ordering help (embedded=%s)", (embedde
     const help = container.querySelector<HTMLElement>('section[aria-label="Catalog and ordering help"]');
     expect(container.querySelectorAll('section[aria-label="Catalog and ordering help"]')).toHaveLength(1);
     expect(help?.querySelector("h2")?.textContent).toBe("Need help with the catalog or ordering?");
-    expect(help?.textContent).toContain("Sending a text does not submit this request.");
+    expect(help?.textContent).toContain("Contacting support does not submit this request.");
     const link = help?.querySelector("a");
-    expect(link?.getAttribute("href")).toBe("sms:+17374186381");
-    expect(link?.textContent).toBe("737-418-6381");
-    expect(help?.querySelectorAll("a")).toHaveLength(2);
-    expect(help?.querySelector('a[href="/research/support"]')?.textContent).toBe("contact Support");
+    expect(link?.getAttribute("href")).toBe("/research/support");
+    expect(link?.textContent).toBe("Contact support");
+    expect(help?.querySelectorAll("a")).toHaveLength(1);
+    expect(help?.querySelector('a[href^="sms:"], a[href^="tel:"]')).toBeNull();
     return help!;
   }
-  it("offers manual text help after the ready guest form without sending or storing anything", async () => {
+  it("offers team support after the ready guest form without sending or storing anything", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     const open = vi.spyOn(window, "open").mockImplementation(() => null);

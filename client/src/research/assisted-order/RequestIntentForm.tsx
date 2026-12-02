@@ -853,7 +853,7 @@ function RequestIntentFormSession({
       {catalogFailed ? <section className="xenios-order-panel" aria-label="Catalog unavailable">
         <p role="alert">The current catalog could not be confirmed. Retry to continue with your existing selections.</p>
         <button type="button" className="xenios-order-button" onClick={() => setCatalogRetry((value) => value + 1)}>Retry catalog</button>
-        <p>For manual catalog and ordering help, call <a href="tel:7374186381">737-418-6381</a>.</p>
+        <p>For manual catalog and ordering help, <a href="/research/support">contact support</a>.</p>
       </section> : <p role="status">{catalog ? catalog.total + " visible catalog entries. " + selected.size + " selected." : "Loading catalog..."}</p>}
       {compactGuestCatalog && <button type="button" className="xenios-order-find-tools"
         aria-controls={catalogToolsId} onClick={() => {
