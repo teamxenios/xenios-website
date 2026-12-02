@@ -45,7 +45,7 @@ async function renderPage(component: React.ReactNode): Promise<HTMLDivElement> {
   return host;
 }
 
-function hrefs(view: HTMLElement): string[] {
+function hrefs(view: ParentNode): string[] {
   return Array.from(view.querySelectorAll<HTMLAnchorElement>("a[href]"), (anchor) =>
     anchor.getAttribute("href") ?? "",
   );
@@ -87,6 +87,18 @@ describe("public editorial page system", () => {
     expect(view.querySelector('nav[aria-label="Research public footer"]')).not.toBeNull();
     expect(view.querySelector("details.public-editorial-menu summary")?.textContent).toContain("Explore Xenios");
     expect(view.querySelector('a[href="/research/about"]')?.getAttribute("aria-current")).toBe("page");
+    for (const label of ["Research information", "Research information mobile", "Research public footer"]) {
+      const nav = view.querySelector(`nav[aria-label="${label}"]`)!;
+      const links = hrefs(nav);
+      expect(links.filter((href) => href === "/earlyaccess")).toHaveLength(1);
+      expect(links).not.toContain("/research/access-hub");
+      expect(links).toContain("/research/sign-in");
+      expect(links).toContain("/research/support");
+    }
+    const footerHrefs = hrefs(view.querySelector("footer")!);
+    expect(footerHrefs).toContain("mailto:team@xeniostechnology.com");
+    expect(footerHrefs).toContain("https://calendly.com/team-xeniostechnology/30min");
+    expect(footerHrefs.some((href) => href.startsWith("tel:"))).toBe(false);
     const footerLinks = Array.from(view.querySelectorAll(".public-editorial-footer-link"));
     expect(footerLinks.length).toBeGreaterThanOrEqual(10);
   });
@@ -94,7 +106,11 @@ describe("public editorial page system", () => {
   it("keeps the Access Hub public and fail-closed instead of linking to unprovisioned workspaces", async () => {
     const view = await renderPage(<AccessHub />);
     const links = hrefs(view);
-    expect(links).toContain("/care/schedule");
+    const start = view.querySelector('section[aria-labelledby="access-start"]')!;
+    expect(hrefs(start)).toEqual(["/earlyaccess", "/research/sign-in", "/care/how-it-works", "/research/support"]);
+    expect(links).not.toContain("/care/schedule");
+    expect(links).not.toContain("/research/order");
+    expect(links).not.toContain("/research/early-access");
     expect(links).toContain("/research/organizations");
     expect(links).toContain("/research/partners");
     expect(links).toContain("/research/affiliates");
@@ -103,13 +119,13 @@ describe("public editorial page system", () => {
     expect(links).toContain("/research/support");
     expect(view.textContent).toContain("No public supplier workspace is promised");
     expect(view.textContent).toContain("must fail closed");
-    expect(view.textContent).toContain("Open early-access entry");
-    expect(view.textContent).toContain("non-clinical access request");
-    expect(view.textContent).toContain("does not establish clinical availability");
+    expect(view.textContent).toContain("Browse Early Access");
+    expect(view.textContent).toContain("does not establish");
+    expect(view.textContent).toContain("clinical availability, a provider relationship");
     expect(view.textContent).not.toContain("Xenios Care is available nationwide");
     expect(view.textContent).not.toContain("Begin clinical intake");
     expect(view.textContent).not.toContain("Invited early-access users");
-    expect(view.querySelectorAll("article")).toHaveLength(6);
+    expect(view.querySelectorAll("article")).toHaveLength(3);
   });
 
   it("opens FAQ panels with explicit button and region relationships", async () => {
@@ -189,8 +205,7 @@ describe("editorial homepage reconciliation", () => {
     expect(view.querySelectorAll("h1")).toHaveLength(1);
     expect(view.querySelector("#research-main")?.getAttribute("tabindex")).toBe("-1");
     expect(view.textContent).toContain("Provider-guided peptide care.Evidence-led Research access.");
-    expect(view.textContent).toContain("Start Care request");
-    expect(view.textContent).toContain("Explore Research");
+    expect(view.textContent).toContain("Browse Early Access");
     expect(view.textContent).not.toContain("Care access requests are open.");
 
     const hero = view.querySelector<HTMLImageElement>('.rg-hero-image');
@@ -200,7 +215,7 @@ describe("editorial homepage reconciliation", () => {
 
     const links = hrefs(view);
     for (const required of [
-      "/research/access-hub",
+      "/earlyaccess",
       "/research/organizations",
       "/research/partners",
       "/research/affiliates",
@@ -214,11 +229,33 @@ describe("editorial homepage reconciliation", () => {
       "/research/privacy",
       "/research/terms",
       "/care",
-      "/care/schedule",
     ]) {
       expect(links).toContain(required);
     }
     expect(links.some((href) => /\/research\/(catalog|products|member\/products)/i.test(href))).toBe(false);
+    for (const retiredEntry of ["/care/schedule", "/research/access-hub", "/research/order", "/research/early-access"]) {
+      expect(links).not.toContain(retiredEntry);
+    }
+    for (const selector of [
+      ".rg-header-nav-desktop a.rg-header-apply",
+      ".rg-mobile-menu nav a:first-child",
+      '[data-testid="link-gateway-access-hub"]',
+      ".rg-categories a.rg-category-cta",
+      ".rg-pathways a.rg-inline-link",
+      '[data-testid="link-gateway-apply"]',
+      ".rg-mobile-access",
+    ]) {
+      expect(view.querySelector(selector)?.getAttribute("href"), selector).toBe("/earlyaccess");
+    }
+    const footerHrefs = hrefs(view.querySelector("footer")!);
+    expect(footerHrefs).toEqual(expect.arrayContaining([
+      "/earlyaccess",
+      "/research/sign-in",
+      "/research/support",
+      "mailto:team@xeniostechnology.com",
+      "https://calendly.com/team-xeniostechnology/30min",
+    ]));
+    expect(footerHrefs.some((href) => href.startsWith("tel:"))).toBe(false);
   });
 
   it("pins the verified warm-silver asset and its intrinsic dimensions", () => {
