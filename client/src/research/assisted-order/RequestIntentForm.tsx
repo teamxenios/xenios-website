@@ -1061,6 +1061,10 @@ function RequestIntentFormSession({
           onClick={() => void submit()}>{finalRequestActionLabel(hasFrozenAttempt, busy && hasFrozenAttempt)}</button>
       </div><a href="/research/support">Contact support</a>
     </section>}
+    {hasFrozenAttempt && !busy && <section className="xenios-order-panel" aria-label="Browse without replacing this request">
+      <p>You can browse separately while this request remains unconfirmed. Keep this original review and use Retry same request to check its outcome without starting a replacement.</p>
+      <CatalogBrowseOption policyAccepted={catalogAdmitted} admissionRequired={browseAdmissionRequired} returnDestination="review" />
+    </section>}
     {showRequestBar && <PersistentRequestBar
       state={{ step, selectedCount: selected.size, continuationEnabled,
         storageReady: Boolean(storage), configReady: Boolean(config), contactReady: Boolean(contact),

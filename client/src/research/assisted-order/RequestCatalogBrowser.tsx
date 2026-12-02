@@ -60,8 +60,10 @@ export function RequestCatalogBrowser({ read = readGuestRequestCatalog }: {
 
 /** The existing policy and contact gates remain authoritative and separate from
  * this GET-only reader. Their explicit admission action never submits a request. */
-export function CatalogBrowseOption({ policyAccepted, admissionRequired }: {
+export function CatalogBrowseOption({ policyAccepted, admissionRequired, returnDestination }: {
   policyAccepted?: boolean; admissionRequired?: boolean;
+  /** Only the still-mounted original review may request this return target. */
+  returnDestination?: "review";
 }) {
   const [open, setOpen] = useState(false);
   const [standing, setStanding] = useState<boolean | null | "unavailable">(null);
@@ -85,7 +87,12 @@ export function CatalogBrowseOption({ policyAccepted, admissionRequired }: {
     {!open ? <button type="button" className="xenios-order-button" onClick={() => {
       action.current = navigation?.begin() ?? null; setOpen(true);
     }}>Browse the catalog</button> : <>
-      <button type="button" onClick={() => { navigation?.cancel(); setOpen(false); }}>Back to account or earlier request</button>
+      <button type="button" onClick={() => {
+        if (!returnDestination) { navigation?.cancel(); setOpen(false); return; }
+        const intent = navigation?.begin() ?? null;
+        setOpen(false);
+        navigation?.complete(intent, returnDestination);
+      }}>Back to account or earlier request</button>
       {accepted === null ? <p role="status">Checking the current Early Access policy…</p>
         : accepted === "unavailable" ? <p role="alert">Your policy standing could not be confirmed. <a href="/earlyaccess">Check Early Access again</a></p>
         : !accepted ? <p role="status">Review and accept the current Early Access policy before catalog access can be confirmed. <a href="/earlyaccess">Review the policy</a></p>

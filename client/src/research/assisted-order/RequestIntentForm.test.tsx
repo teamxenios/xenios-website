@@ -1940,6 +1940,91 @@ describe("private request queue pagination", () => {
   });
 });
 
+describe("same-mounted uncertain request and independent read-only browsing", () => {
+  const browsePage = () => ({ items: [item("read-only-result", false)], total: 1, page: 1, pageSize: 24,
+    families: ["research_peptides_materials"], channels: [], workflowModes: [] });
+  const originalReview = () => [...host.querySelectorAll("h2")].find(node => node.textContent === "Submit your request")!;
+
+  it("keeps the original mounted review, raw marker, key and acceptedAt through browse/back and retries the identical payload", async () => {
+    const api = makeApi(); api.submit.mockRejectedValueOnce(new Error("Synthetic lost response"));
+    await prepare(api); await click("Submit Request");
+    const input = api.submit.mock.calls[0][0], raw = sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY), review = originalReview();
+    expect(raw).not.toBeNull(); expect(review).toBeTruthy();
+    expect(JSON.parse(raw!)).toMatchObject({ key: input.idempotencyKey, acceptedAt: input.agreements[0].acceptedAt });
+    const uuid = vi.spyOn(crypto, "randomUUID");
+    const fetcher = vi.fn(async () => new Response(JSON.stringify(browsePage()), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      await click("Browse the catalog");
+      expect(host.querySelector('section[aria-label="Read-only catalog"]')?.textContent).toContain("Synthetic read-only-result");
+      expect(originalReview()).toBe(review); expect(review.isConnected).toBe(true);
+      expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(raw);
+      expect(api.submit).toHaveBeenCalledTimes(1); expect(api.recover).not.toHaveBeenCalled(); expect(uuid).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+      expect(url).toContain("/request-intents/catalog?"); expect(init.method).toBe("GET");
+      expect(init.credentials).toBe("include"); expect(new Headers(init.headers).has("authorization")).toBe(false);
+      await click("Back to account or earlier request");
+      expect(originalReview()).toBe(review); expect(document.activeElement).toBe(review);
+      expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(raw);
+      await click("Retry same request");
+      expect(api.submit).toHaveBeenCalledTimes(2); expect(api.submit.mock.calls[1][0]).toBe(input);
+      expect(api.submit.mock.calls[1][0].idempotencyKey).toBe(JSON.parse(raw!).key);
+      expect(api.submit.mock.calls[1][0].agreements).toBe(input.agreements);
+      expect(api.recover).not.toHaveBeenCalled(); expect(uuid).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBeNull();
+      expect(host.textContent).toContain(reference);
+    } finally { vi.unstubAllGlobals(); vi.restoreAllMocks(); }
+  });
+
+  it("retains the original pending marker and Retry Same path when catalog reads fail or are retried", async () => {
+    const api = makeApi(); api.submit.mockRejectedValueOnce(new Error("Synthetic lost response"));
+    await prepare(api); await click("Submit Request");
+    const raw = sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY), review = originalReview();
+    const uuid = vi.spyOn(crypto, "randomUUID");
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: "temporarily_unavailable" }), { status: 503 }));
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      await click("Browse the catalog");
+      expect(host.textContent).toContain("Catalog access could not be confirmed");
+      await click("Retry catalog access");
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(raw);
+      expect(originalReview()).toBe(review); expect(api.submit).toHaveBeenCalledTimes(1);
+      expect(api.recover).not.toHaveBeenCalled(); expect(uuid).not.toHaveBeenCalled();
+      await click("Back to account or earlier request");
+      expect(document.activeElement).toBe(review);
+      expect([...host.querySelectorAll("button")].some(node => node.textContent === "Retry same request")).toBe(true);
+    } finally { vi.unstubAllGlobals(); vi.restoreAllMocks(); }
+  });
+
+  it("drops the old owner's late browse result without displaying their contact or replacing the retained attempt", async () => {
+    const api = makeApi(); api.submit.mockRejectedValueOnce(new Error("Synthetic lost response"));
+    await prepare(api); await click("Submit Request");
+    const raw = sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY);
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>(resolve => { finish = resolve; });
+    const fetcher = vi.fn(() => pending); vi.stubGlobal("fetch", fetcher);
+    const uuid = vi.spyOn(crypto, "randomUUID");
+    try {
+      await click("Browse the catalog");
+      expect(host.textContent).toContain("Loading the current catalog");
+      const next = makeApi();
+      await act(async () => root.render(<RequestIntentForm key="new-owner" api={next} storage={sessionStorage} ownerKey="new-owner" />));
+      await act(async () => finish(new Response(JSON.stringify(browsePage()), { status: 200 })));
+      expect(host.textContent).toContain("Check your earlier request");
+      expect(host.textContent).not.toContain("Synthetic Customer");
+      expect(host.textContent).not.toContain("synthetic@example.invalid");
+      expect(host.textContent).not.toContain("Synthetic read-only-result");
+      expect(host.textContent).not.toContain(reference);
+      expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(raw);
+      expect(api.submit).toHaveBeenCalledTimes(1); expect(api.recover).not.toHaveBeenCalled();
+      expect(next.submit).not.toHaveBeenCalled(); expect(next.recover).not.toHaveBeenCalled(); expect(next.catalog).not.toHaveBeenCalled();
+      expect(uuid).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); vi.restoreAllMocks(); }
+  });
+});
+
 describe("confirmed reference continuation", () => {
   const uncertainMarker = JSON.stringify({ key: "10000000-0000-4000-8000-000000000001", acceptedAt: "2026-10-14T12:00:00Z", state: "uncertain" });
   async function remount(element: Parameters<Root["render"]>[0]) {
