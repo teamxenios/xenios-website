@@ -1843,14 +1843,14 @@ describe("Doc163 known first refusal versus prior uncertainty", () => {
     root = createRoot(host);
     await render(api);
     expect(host.textContent).toContain("Check your earlier request");
-    // The restored view offers only the saved-request check; no new attempt can start from it.
-    expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Check saved request"]);
+    // The restored view offers the saved-request check and read-only browsing. Neither starts a replacement request.
+    expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Check saved request", "Browse the catalog"]);
     await click("Check saved request");
     expect(api.recover).toHaveBeenCalledWith(JSON.parse(marker!).key);
     expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(marker);
     expect(host.textContent).not.toContain("This request was not saved.");
     expect(host.textContent).not.toContain("Request intake is unavailable right now");
-    expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Check saved request"]);
+    expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Check saved request", "Browse the catalog"]);
     expect(api.submit).toHaveBeenCalledTimes(1); expect(api.config).toHaveBeenCalledTimes(1);
   });
   it.each(["config", "catalog"] as const)("keeps closed intake on the %s read out of submission cleanup", async (read) => {
