@@ -1501,7 +1501,12 @@ function validPremiumSample() {
 test("entry semantic checks reject missing/hidden hero, misleading gate, changed destinations and private mounts", () => {
   const sample = validPremiumSample();
   assert.ok(premiumEntryAssertions(sample).every((entry) => entry.passed));
-  for (const change of [{ heading: { ...sample.heading, rendered: false } }, { rootCount: 0 },
+  const replacedSupport = sample.contacts.map((link) => link.href === "/research/support"
+    ? { ...link, href: "mailto:wrong@example.test" } : link);
+  const hiddenSupport = sample.contacts.map((link) => link.href === "/research/support"
+    ? { ...link, rendered: false } : link);
+  for (const change of [{ contacts: replacedSupport }, { contacts: hiddenSupport },
+    { heading: { ...sample.heading, rendered: false } }, { rootCount: 0 },
     { heading: { ...sample.heading, text: "Explore a different catalog." } }, { gate: { ...sample.gate, text: "You are admitted" } },
     { privateFields: 1 }, { privateMounts: 1 }, { primary: { ...sample.primary, href: "/checkout" } },
     { secondaryRel: "noopener" }, { contacts: sample.contacts.slice(1) }, { atExactEntry: false }])

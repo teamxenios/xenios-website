@@ -1683,6 +1683,54 @@ export function requireMC10UiBinding(binding = MC10_UI_BINDING) {
   return binding;
 }
 export const DISPLAY_SOURCE = Object.freeze({ source: 'b59042b2ecc84ffeb26adade1426b99ae56fb591', tree: '3262eb0d361dc167b4a0c6d83601ccd7cd5f3122', contractSha256: 'e5f1bb7d5ecc6fbaf3a2c6344a38e2e170a953d2170682d52c7960d6cd4eda74', grantSha256: 'e1f3fca0e2cde233dcb538d34ca373a0155fa4ff7b01af5b8d8a38886b250a3c', referenceRole: 'LEGACY_EIGHT_FIXTURE_VERSION_BASELINE', currentPinComposition: CATALOG_PUBLICATION_PIN_COMPOSITION });
+const MC10_CURRENT_UI_SOURCE = freezeDisplayValue({
+  source: "0536cbcb047bf31f723033093fcfccf091bef923",
+  tree: "eb8e50dc5fda2aa20382d0c14065a4e14f3f6b95",
+  pins: [
+    {
+      path: "client/src/research/assisted-order/assisted-order.css",
+      mode: "100644", bytes: 26554,
+      blob: "a6fb140eef62db531439ca557f2b35c606e6b3be",
+      sha256: "2e161341afec522f755deea54292f3d42899c5d99e3a702be54b307574b92348",
+    },
+    {
+      path: "client/src/research/assisted-order/OrderRequestEntry.tsx",
+      mode: "100644", bytes: 14500,
+      blob: "def80c7e43a465650f15b4d472e0a44ea9ef692d",
+      sha256: "f22393bac02a1ca920ccb27b1d1bcfa36c79c5aab34f16baef0a74498ae56a34",
+    },
+    {
+      path: "client/src/research/assisted-order/RequestIntentEntry.tsx",
+      mode: "100644", bytes: 6279,
+      blob: "ae21f618cf0b532bff4c2ee4928514067cde4333",
+      sha256: "5e6123203c5ba5e8bb41ba49ba5b056f24448dabe4ff69c0339f98e3c44c853f",
+    },
+    {
+      path: "client/src/research/assisted-order/RequestIntentForm.tsx",
+      mode: "100644", bytes: 75086,
+      blob: "6ccdda1d0be15363238563994ee12dae297635db",
+      sha256: "9898d5349bec8bc8c2cdce890c4dfb1c2b821cb6210cd3aca72d31e936f2a047",
+    },
+    {
+      path: "client/src/research/early-access/EarlyAccessRoute.tsx",
+      mode: "100644", bytes: 41568,
+      blob: "cc90a70263a0a7bfcb2efc72482712cdf7548ee0",
+      sha256: "43c52b5d739aea37f84366448fd4849b7aa30a34646a51a40d5dc30d46ba19dc",
+    },
+    {
+      path: "client/src/research/early-access/PreCatalogContact.tsx",
+      mode: "100644", bytes: 11986,
+      blob: "17a1935a8a1b6e7a234e264a9265ea518c532999",
+      sha256: "6a43beb189524196fba09acb0fbd5bc3e9d4409cc3239ea0d1b723d19de3db4f",
+    },
+    {
+      path: "client/src/research/early-access/premium-early-access.test.tsx",
+      mode: "100644", bytes: 17040,
+      blob: "c01bd54ed97b861124a8453973bd2e4eba076543",
+      sha256: "3b163b4b7e9a3a2f8570a21c90885a54652f8a7b867393b26c74a3ea5c815d7c",
+    },
+  ],
+});
 export const DISPLAY_SOURCE_PINS = freezeDisplayValue([
   {
     "path": "client/src/research/early-access/EarlyAccessRoute.tsx",
@@ -2187,6 +2235,18 @@ export function requirePremiumRuntimeReferences(reference = PREMIUM_UI_REFERENCE
     'PREMIUM_UI_RUNTIME_REFERENCE_UNRESOLVED');
   return reference;
 }
+const PREMIUM_CURRENT_RUNTIME_SOURCE = Object.freeze({
+  source: "0536cbcb047bf31f723033093fcfccf091bef923",
+  tree: "eb8e50dc5fda2aa20382d0c14065a4e14f3f6b95",
+  semanticBlobs: Object.freeze({
+    "client/src/research/early-access/EarlyAccessRoute.tsx": "cc90a70263a0a7bfcb2efc72482712cdf7548ee0",
+    "client/src/research/early-access/EarlyAccessContactLinks.tsx": "180b6d1007811065e5a48ecfee21aaacac7648a5",
+    "client/src/research/early-access/early-access-contacts.ts": "6c8b1740fd6f52a4719c2489a0edbdda7aafdd82",
+    "client/src/research/early-access/premium-early-access.css": "584b0e49b5eafb3dfb3aa6988b45f2cc22e94ea7",
+    "client/src/research/early-access/request-experience-copy.ts": "fe478f27e9a5d1ea9954adb0757aa035ff677130",
+    "server/research/master-offerings/data/reviewed-public-media.json": "83d3bc79236dd18fa11610ce2d61d02dfae1e070",
+  }),
+});
 export const PREMIUM_ARTWORK = Object.freeze({
   offeringId: "mo_af289f611c02b3fcef01", variantId: "mov_ca3e45ae9712aee91430",
   path: "/research/product-media/bpc-157-xenios-10mg-render.webp",
@@ -2198,9 +2258,8 @@ const PREMIUM_MEDIA_PATHS = Object.freeze([PREMIUM_ARTWORK.path,
 export const PREMIUM_CONTACT_HREFS = Object.freeze([
   "https://xeniostechnology.com", "https://xeniostechnology.com/earlyaccess",
   "https://calendly.com/team-xeniostechnology/30min", "mailto:team@xeniostechnology.com",
-  "https://www.instagram.com/officialxenios/", "https://x.com/xenioshealth",
+  "/research/support", "https://www.instagram.com/officialxenios/", "https://x.com/xenioshealth",
   "https://www.linkedin.com/company/officialxenios", "https://www.facebook.com/people/Xenios/61590788618749/",
-  "tel:+17374186381", "mailto:samuel@xeniostechnology.com", "tel:+19704153774", "mailto:seth@xeniostechnology.com",
 ]);
 export const PREMIUM_ENTRY_GET_FIXTURES = Object.freeze({
   "/api/config": READ_ONLY_GET_FIXTURES["/api/config"],
@@ -3488,7 +3547,7 @@ export function premiumEntryAssertions(sample) {
     { name: "premium_gate_remains_truthfully_unavailable", passed: sample?.gate?.rendered === true
       && sample.gate.text.includes(PREMIUM_ENTRY_EXPECTED.unavailable) },
     { name: "premium_no_private_intake_or_agreement", passed: sample?.privateFields === 0 && sample.privateMounts === 0 },
-    { name: "premium_twelve_public_contact_destinations", passed: Array.isArray(sample?.contacts) && sample.contacts.length === 12
+    { name: "premium_nine_public_contact_destinations", passed: Array.isArray(sample?.contacts) && sample.contacts.length === 9
       && PREMIUM_CONTACT_HREFS.every((href) => sample.contacts.some((link) => link.rendered === true && link.href === href)) },
     { name: "premium_entrance_artwork_and_captions_absent", passed: sample?.entranceArtworkCount === 0
       && sample.entranceArtworkCaptionCount === 0 },
@@ -5051,7 +5110,16 @@ async function run() {
       requireThat(git('rev-parse',`${MC10_REFERENCE.source}^{tree}`)===MC10_REFERENCE.tree
         &&git('rev-parse',`${mc10Binding.source}^{tree}`)===mc10Binding.tree
         &&git('rev-parse',`${mc10Binding.composedSource}^{tree}`)===mc10Binding.composedTree,'MC10_REFERENCE_TREE_MISMATCH');
-      result.syntheticDisplay.sourcePins=[...MC10_CANONICAL_PINS,...mc10Binding.pins].map(pin=>{
+      const currentUi = MC10_CURRENT_UI_SOURCE;
+      git("merge-base", "--is-ancestor", currentUi.source, runnerHead);
+      requireThat(git("rev-parse", `${currentUi.source}^{tree}`) === currentUi.tree, "MC10_CURRENT_UI_TREE_MISMATCH");
+      const currentPins = new Map(currentUi.pins.map(pin => [pin.path, pin]));
+      const historicalUiPaths = new Set(mc10Binding.pins.map(pin => pin.path));
+      requireThat(currentUi.pins.length === 7 && currentPins.size === 7
+        && [...currentPins.keys()].every(path => historicalUiPaths.has(path)), "MC10_CURRENT_UI_PIN_SCOPE_MISMATCH");
+      const uiPins = mc10Binding.pins.map(pin => currentPins.get(pin.path) ?? pin);
+      result.syntheticDisplay.currentUiSource = { source: currentUi.source, tree: currentUi.tree };
+      result.syntheticDisplay.sourcePins=[...MC10_CANONICAL_PINS,...uiPins].map(pin=>{
         requireThat(typeof pin.path==='string'&&/^[A-Za-z0-9._/-]+$/u.test(pin.path)&&!pin.path.includes('..')&&!pin.path.startsWith('/')&&pin.mode==='100644'
           &&SHA.test(pin.blob)&&/^[a-f0-9]{64}$/u.test(pin.sha256)&&Number.isSafeInteger(pin.bytes),'MC10_SOURCE_PIN_INVALID');
         const file=join(repo,pin.path),bytes=readFileSync(file),actualBlob=git('rev-parse',`HEAD:${pin.path}`);
@@ -5080,7 +5148,11 @@ async function run() {
     }
     if (!isMC10 && [PREMIUM_ENTRY_SCENARIO, DISPLAY_SCENARIO].includes(definition.name)) {
       requirePremiumRuntimeReferences();
-      result.premiumEntry.actualSemanticBlobs = Object.entries(PREMIUM_UI_REFERENCE.semanticBlobs).map(([path, blob]) => {
+      const runtimeSource = PREMIUM_CURRENT_RUNTIME_SOURCE;
+      git("merge-base", "--is-ancestor", runtimeSource.source, runnerHead);
+      requireThat(git("rev-parse", `${runtimeSource.source}^{tree}`) === runtimeSource.tree, "PREMIUM_CURRENT_RUNTIME_TREE_MISMATCH");
+      result.premiumEntry.runtimeSource = runtimeSource;
+      result.premiumEntry.actualSemanticBlobs = Object.entries(runtimeSource.semanticBlobs).map(([path, blob]) => {
         const actual = git("rev-parse", `HEAD:${path}`);
         requireThat(actual === blob, "PREMIUM_FROZEN_UI_SOURCE_MISMATCH");
         return { path, blob: actual };
@@ -5346,7 +5418,7 @@ async function run() {
           { name: "no_clipped_text", passed: audit.overflow.clippedText.length === 0 },
         ];
         if (definition.name === DISPLAY_SCENARIO) assertions.push(...displayCatalogAssertions(view.syntheticCatalog, preview.displayExpectations),
-            ...legacyAdmittedChromeAssertions(view.premiumEntry), ...premiumEntryAssertions(view.premiumEntry).filter((entry) => ["premium_twelve_public_contact_destinations", "premium_entrance_artwork_and_captions_absent", "premium_entrance_conversation_grid_absent"].includes(entry.name)),
+            ...legacyAdmittedChromeAssertions(view.premiumEntry), ...premiumEntryAssertions(view.premiumEntry).filter((entry) => ["premium_nine_public_contact_destinations", "premium_entrance_artwork_and_captions_absent", "premium_entrance_conversation_grid_absent"].includes(entry.name)),
           { name: "synthetic_display_private_document", passed: view.robots.includes("noindex") });
         else if (route === PREMIUM_ENTRY_ROUTE) assertions.push(...premiumEntryAssertions(view.premiumEntry),
           { name: "premium_noindex", passed: view.robots.includes("noindex") });
