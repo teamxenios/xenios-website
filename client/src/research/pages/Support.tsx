@@ -66,18 +66,18 @@ export default function Support() {
             Catalog and ordering help
           </h2>
           <p className="body-s text-ink-2 mt-2 max-w-[56ch]">
-            Text Research Support for help navigating the catalog and ordering steps.
+            Email Research Support for help navigating the catalog and ordering steps.
           </p>
           <div className="mt-4 public-editorial-actions">
-            <a href="sms:+17374186381" className="btn btn-secondary public-editorial-action">
-              Text 737-418-6381
+            <a href={`mailto:${RESEARCH_SUPPORT_EMAIL}`} className="btn btn-secondary public-editorial-action">
+              Email the team about ordering
             </a>
           </div>
           <p className="body-s text-ink-2 mt-4 max-w-[56ch]">
-            Texting does not submit a request or place an order. Do not send medical or payment details by text.
+            An email does not submit a request or place an order. Do not send medical or payment details by email.
           </p>
           <p className="body-s text-ink-mute mt-4 max-w-[56ch]">
-            Texting does not confirm product availability or order approval. No response time is promised.
+            An email does not confirm product availability or order approval. No response time is promised.
           </p>
         </section>
 

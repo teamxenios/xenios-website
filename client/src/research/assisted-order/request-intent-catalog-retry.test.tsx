@@ -119,7 +119,9 @@ describe("Quick Order catalog read recovery", () => {
     expect(button("Retry catalog")).toBeTruthy();
     expect(host.textContent).not.toContain("Loading catalog...");
     expect(host.textContent).not.toContain("private connection string");
-    expect(host.querySelector('a[href="tel:7374186381"]')).not.toBeNull();
+    const unavailable = host.querySelector('[aria-label="Catalog unavailable"]');
+    expect(unavailable?.querySelector('a[href="/research/support"]')?.textContent).toBe("contact support");
+    expect(unavailable?.querySelector('a[href^="tel:"], a[href^="sms:"]')).toBeNull();
     noWrites(api);
   });
 

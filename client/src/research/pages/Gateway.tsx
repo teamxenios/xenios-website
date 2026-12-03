@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import SeoHead from "@/components/SeoHead";
 import Wordmark from "@/components/Wordmark";
+import { EARLY_ACCESS_BOOKING } from "../early-access/early-access-contacts";
 import "./gateway-editorial.css";
 
 const researchAreas = [
@@ -20,8 +21,7 @@ const standards = [
 ] as const;
 
 const accessSteps = [
-  ["Choose", "Select Care for personal health or Research for legitimate nonclinical work."],
-  ["Open the request", "Care starts with contact and routing details only. Research starts with the exact access requirements for that pathway."],
+  ["Open Early Access", "Review the required acknowledgment and contact steps before browsing available listings."],
   ["Move to the secure source", "A human provides an authorized clinical handoff when appropriate. Research customers review exact identity, documentation, agreements, and access status."],
   ["Complete the required review", "Care proceeds through independent licensed review when available. Research proceeds through its authorized request or ordering workflow."],
   ["Follow", "Use the account and support experience for status, documents, tracking, follow-up, and exceptions."],
@@ -54,20 +54,17 @@ function ResearchHeader() {
         <span className="rg-brand-sub">Care + Research</span>
       </Link>
       <nav className="rg-header-nav rg-header-nav-desktop" aria-label="Research information">
-        <Link href="/care">Care</Link>
-        <Link href="/research/access-hub">Research</Link>
         <Link href="/research/how-it-works">How it works</Link>
         <Link href="/research/quality">Quality</Link>
         <Link href="/research/about">About</Link>
         <Link href="/research/faq">FAQ</Link>
         <Link href="/research/sign-in">Member sign in</Link>
-        <Link href="/research/access-hub" className="rg-header-apply">Access Hub</Link>
+        <Link href="/earlyaccess" className="rg-header-apply">Early Access</Link>
       </nav>
       <details className="rg-mobile-menu">
         <summary aria-label="Research navigation menu">Menu</summary>
         <nav aria-label="Research mobile navigation">
-          <Link href="/care">Care</Link>
-          <Link href="/research/access-hub">Research</Link>
+          <Link href="/earlyaccess">Early Access</Link>
           <Link href="/research/how-it-works">How it works</Link>
           <Link href="/research/quality">Quality</Link>
           <Link href="/research/about">About</Link>
@@ -95,7 +92,7 @@ function ResearchFooter() {
           <p>Human-guided Care access with a separate secure clinical handoff when appropriate, plus an evidence-led Research pathway with clear product, document, and access status.</p>
         </div>
         <nav aria-label="Research footer">
-          <Link href="/research/access-hub">Access Hub</Link>
+          <Link href="/earlyaccess">Early Access</Link>
           <Link href="/research/how-it-works">How it works</Link>
           <Link href="/research/about">About</Link>
           <Link href="/research/faq">FAQ</Link>
@@ -103,10 +100,11 @@ function ResearchFooter() {
           <Link href="/research/partners">Partners</Link>
           <Link href="/research/affiliates">Affiliates</Link>
           <Link href="/care">Care</Link>
-          <Link href="/research/early-access">Early Access</Link>
           <Link href="/research/sign-in">Member sign in</Link>
           <Link href="/research/support">Contact &amp; support</Link>
           <Link href="/research/contact">Contact</Link>
+          <a href="mailto:team@xeniostechnology.com">Email the Xenios team</a>
+          <a href={EARLY_ACCESS_BOOKING.href}>{EARLY_ACCESS_BOOKING.label}</a>
           <Link href="/research/policies">Policy status</Link>
           <Link href="/research/privacy">Privacy</Link>
           <Link href="/research/terms">Terms</Link>
@@ -126,7 +124,7 @@ export default function Gateway() {
     <div className="research-editorial">
       <SeoHead
         title="Xenios | Care + Research"
-        description="Start a human-guided Xenios Care access request or explore the separate evidence-led Xenios Research pathway for legitimate nonclinical work."
+        description="Start with Xenios Early Access to browse and request products. Learn about human-guided Care and evidence-led nonclinical Research."
         path="/health"
       />
 
@@ -153,17 +151,16 @@ export default function Gateway() {
             <h1 id="rg-hero-title">Provider-guided peptide care.<br />Evidence-led Research access.</h1>
             <div className="rg-hero-rule" aria-hidden="true" />
             <p className="rg-hero-intro">
-              Xenios brings two distinct pathways into one clear starting point. For personal care, submit contact and routing
-              details for human follow-up—never medical information in the public form. If an appropriate option is available,
-              the team provides a separate secure clinical handoff. For legitimate nonclinical work, use Xenios Research to
-              explore exact products, evidence, documentation, and current access status.
+              Start in Early Access to browse and request products and learn about Xenios Care and Research. For questions
+              about Care, contact the team for human follow-up without sharing medical information in the public form.
+              Clinical information belongs in a separate secure process if an appropriate handoff is available.
             </p>
             <div className="rg-hero-actions" aria-label="Research homepage actions">
-              <Link href="/care/schedule" className="rg-btn rg-btn-light" data-testid="link-gateway-access-hub">
-                <span>Start Care request</span><Arrow />
+              <Link href="/earlyaccess" className="rg-btn rg-btn-light" data-testid="link-gateway-access-hub">
+                <span>Browse Early Access</span><Arrow />
               </Link>
-              <Link href="/research/access-hub" className="rg-text-link" data-testid="link-gateway-pathways">
-                Explore Research <Arrow />
+              <Link href="/research/how-it-works" className="rg-text-link" data-testid="link-gateway-pathways">
+                See how it works <Arrow />
               </Link>
             </div>
             <p className="rg-research-notice">
@@ -219,8 +216,8 @@ export default function Gateway() {
                 </article>
               ))}
             </div>
-            <Link href="/research/access-hub" className="rg-inline-link rg-category-cta">
-              Find the right pathway <Arrow />
+            <Link href="/earlyaccess" className="rg-inline-link rg-category-cta">
+              Browse Early Access <Arrow />
             </Link>
           </div>
         </section>
@@ -367,8 +364,8 @@ export default function Gateway() {
               <article>
                 <p className="rg-pathway-tag">Xenios Care</p>
                 <h3>Human-guided access and a separate secure clinical handoff</h3>
-                <p>Use the request page to check whether Care access requests are currently being accepted. Any later clinical service, formulation, clinician availability, or pharmacy fulfillment remains subject to location, eligibility, authority, serviceability, and current availability.</p>
-                <Link href="/care/schedule" className="rg-inline-link">Start Care request <Arrow /></Link>
+                <p>Learn about Care access and the separate clinical handoff. Any later clinical service, formulation, clinician availability, or pharmacy fulfillment remains subject to location, eligibility, authority, serviceability, and current availability.</p>
+                <Link href="/earlyaccess" className="rg-inline-link">Open Early Access <Arrow /></Link>
               </article>
             </div>
           </div>
@@ -392,19 +389,19 @@ export default function Gateway() {
 
         <section className="rg-final" aria-labelledby="rg-final-title">
           <div className="rg-shell">
-            <p className="rg-section-label">Xenios Research</p>
-            <h2 id="rg-final-title">Start with Care or explore Research.</h2>
-            <p>Choose the path that matches personal health or legitimate nonclinical work without guessing which authority applies.</p>
+            <p className="rg-section-label">Xenios Early Access</p>
+            <h2 id="rg-final-title">Browse and request through Early Access.</h2>
+            <p>Review the required acknowledgment and contact steps, then see what you can request.</p>
             <div className="rg-final-actions">
-              <Link href="/care/schedule" className="rg-btn rg-btn-dark">Start Care request <Arrow /></Link>
-              <Link href="/research/access-hub" className="rg-btn rg-btn-outline" data-testid="link-gateway-apply">Explore Research <Arrow /></Link>
+              <Link href="/earlyaccess" className="rg-btn rg-btn-dark" data-testid="link-gateway-apply">Browse Early Access <Arrow /></Link>
+              <Link href="/research/support" className="rg-btn rg-btn-outline">Get support <Arrow /></Link>
             </div>
           </div>
         </section>
       </main>
 
       <ResearchFooter />
-      <Link href="/care/schedule" className="rg-mobile-access">Start Care request <Arrow /></Link>
+      <Link href="/earlyaccess" className="rg-mobile-access">Browse Early Access <Arrow /></Link>
     </div>
   );
 }

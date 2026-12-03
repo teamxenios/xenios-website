@@ -117,6 +117,7 @@ async function click(text: string, accessibleName?: string) {
     entry.textContent === text && (accessibleName === undefined || entry.getAttribute("aria-label") === accessibleName));
   expect(button).toBeTruthy();
   await act(async () => button!.click());
+  await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())); });
 }
 async function type(input: HTMLInputElement, value: string) {
   await act(async () => {
@@ -151,6 +152,7 @@ async function prepare(api: RequestIntentApi, separateBilling = false, embedded 
   }
   await act(async () => (host.querySelector('input[name="age"]') as HTMLInputElement).click());
   await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())); });
   await act(async () => host.querySelectorAll<HTMLInputElement>("fieldset input[type=checkbox]").forEach((entry) => entry.click()));
 }
 function expectContactInputs(contact: RequestIntentInput["contact"]) {
@@ -284,6 +286,54 @@ describe("mixed private request customer form source", () => {
       expect(fixture.submit.mock.calls[0][0].optionalIntake).toEqual({referralChoice:{mode:"replace",referralCode:"SAM-XEN1"}});
       expect(fetcher).not.toHaveBeenCalled();
     } finally { vi.unstubAllGlobals(); }
+  });
+  it.each([
+    ["HTTP 503", () => Promise.resolve({ ok: false, status: 503, json: async () => ({ ok: false, code: "unavailable" }) })],
+    ["the site-wide API 404", () => Promise.resolve({ ok: false, status: 404, json: async () => ({ message: "Not Found" }) })],
+    ["a failed connection", () => Promise.reject(new TypeError("Synthetic referral connection failure"))],
+  ] as const)("keeps the admitted request usable after an explicit referral check encounters %s",async(_name,reply)=>{
+    // Real ReferralCodeCheck/default adapter, synthetic transport only. No check runs on paste.
+    const fetcher=vi.fn().mockImplementationOnce(reply);
+    vi.stubGlobal("fetch",fetcher);
+    try {
+      const fixture=makeApi(),api={...fixture,config:async()=>({...await fixture.config(),optionalIntakeEnabled:true as const})};
+      await act(async()=>root.render(<CatalogAdmissionStandingContext.Provider value={{admitted:true,policyRevision:"a".repeat(64),referralEnabled:true,referralRevision:"10000000-0000-4000-8000-000000000002"}}>
+        <RequestIntentForm api={api} storage={sessionStorage}/></CatalogAdmissionStandingContext.Provider>));
+      await vi.waitFor(()=>expect(host.querySelector<HTMLInputElement>('input[name="referralChoice"][value="replace"]')).not.toBeNull());
+      await act(async()=>host.querySelector<HTMLInputElement>('input[name="referralChoice"][value="replace"]')!.click());
+      const code=[...host.querySelectorAll("label")].find(label=>label.textContent?.startsWith("Referral code"))!.querySelector("input")!;
+      await type(code,`${window.location.origin}/r/sam-xen1`);
+      expect(code.value).toBe("SAM-XEN1");
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(fixture.submit).not.toHaveBeenCalled();
+      const check=host.querySelector('[data-testid="referral-code-check"]')!;
+      await act(async()=>{
+        check.querySelector<HTMLButtonElement>("button")!.click();
+        await vi.waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(1));
+      });
+      await vi.waitFor(()=>expect(check.querySelector('[role="status"]')?.textContent)
+        .toBe("We can't check the code right now. You can still send your request."));
+      expect(fetcher).toHaveBeenCalledExactlyOnceWith("/api/research/referral/resolve",expect.objectContaining({
+        method:"POST",credentials:"same-origin",cache:"no-store",body:JSON.stringify({code:"SAM-XEN1"}),
+      }));
+      expect(check.querySelector<HTMLButtonElement>("button")!.disabled).toBe(false);
+      expect(check.querySelector("button")!.textContent).toBe("Check the code again");
+      expect(host.textContent).not.toContain("Code recognized and saved to your signed-in account.");
+      expect(code.value).toBe("SAM-XEN1");
+      expect(fixture.submit).not.toHaveBeenCalled();
+      // The optional check is not an admission, age, contact or agreement bypass.
+      await click("Add Synthetic research to quote cart");await click("Continue to details");
+      await fillBaseContact();await act(async()=>host.querySelector<HTMLInputElement>('input[name="age"]')!.click());
+      await act(async()=>host.querySelector("form")!.requestSubmit());
+      await act(async()=>host.querySelectorAll<HTMLInputElement>('fieldset input[type="checkbox"]').forEach(box=>box.click()));
+      await click("Submit Request");
+      expect(fixture.submit).toHaveBeenCalledTimes(1);
+      expect(fixture.submit.mock.calls[0][0].optionalIntake).toEqual({referralChoice:{mode:"replace",referralCode:"SAM-XEN1"}});
+      expect(fixture.recover).not.toHaveBeenCalled();
+      expect(host.textContent).toContain(reference);
+      // No bootstrap, capture, bind, hidden retry or other transport was sent.
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    } finally {vi.unstubAllGlobals();}
   });
   it("reads only same-origin share links with a readable code; other text stays exactly as entered",()=>{
     const origin="https://xenios.example";
@@ -1120,7 +1170,7 @@ describe("mixed request mounted-entry contracts", () => {
       await click("Add Synthetic clinical to quote cart");
       expect(document.activeElement).toBe(agreement);
       await click("Continue to details");
-      expect(document.activeElement).toBe(host.querySelector("h1"));
+      expect(document.activeElement?.textContent).toBe("Contact details");
       expect(host.querySelector('input[name="name"]')).toBeTruthy();
     } finally { agreement.remove(); }
   });
@@ -1184,14 +1234,14 @@ describe("mixed request mounted-entry contracts", () => {
 
 describe("an embedded form inside a page with its own h1", () => {
   const headings = () => [...host.querySelectorAll("h1, h2, h3, h4")].map((node) => node.tagName + " " + node.textContent);
-  it("puts its top heading one level below the page heading at every step and on the receipt, and still moves focus to it", async () => {
+  it("keeps the embedded heading hierarchy and focuses the explicit review and receipt destinations", async () => {
     const api = makeApi();
     api.submit.mockResolvedValueOnce({ ...receipt, createdAt: new Date().toISOString() });
     await render(api, true);
     expect(headings()).toEqual(["H2 Build your request", "H2 Synthetic clinical", "H2 Synthetic research", "H2 Your request"]);
     await prepare(api, false, true);
     expect(headings()).toEqual(["H2 Build your request", "H2 Submit your request"]);
-    expect(document.activeElement).toBe(host.querySelector("h2"));
+    expect(document.activeElement?.textContent).toBe("Submit your request");
     await click("Submit Request");
     expect(headings()).toEqual(["H2 Request submitted", "H3 What happens next"]);
     expect(host.textContent).toContain("Request received. Our team will reply within 24 hours.");
@@ -1793,14 +1843,14 @@ describe("Doc163 known first refusal versus prior uncertainty", () => {
     root = createRoot(host);
     await render(api);
     expect(host.textContent).toContain("Check your earlier request");
-    // The restored view offers only the saved-request check; no new attempt can start from it.
-    expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Check saved request"]);
+    // The restored view offers the saved-request check and read-only browsing. Neither starts a replacement request.
+    expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Check saved request", "Browse the catalog"]);
     await click("Check saved request");
     expect(api.recover).toHaveBeenCalledWith(JSON.parse(marker!).key);
     expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(marker);
     expect(host.textContent).not.toContain("This request was not saved.");
     expect(host.textContent).not.toContain("Request intake is unavailable right now");
-    expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Check saved request"]);
+    expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Check saved request", "Browse the catalog"]);
     expect(api.submit).toHaveBeenCalledTimes(1); expect(api.config).toHaveBeenCalledTimes(1);
   });
   it.each(["config", "catalog"] as const)("keeps closed intake on the %s read out of submission cleanup", async (read) => {
@@ -1935,6 +1985,91 @@ describe("private request queue pagination", () => {
     expect(replacement.staffQueue).toHaveBeenCalledTimes(1);
     expect(replacement.staffQueue).toHaveBeenCalledWith(1);
     expect(api.staff).not.toHaveBeenCalled();
+  });
+});
+
+describe("same-mounted uncertain request and independent read-only browsing", () => {
+  const browsePage = () => ({ items: [item("read-only-result", false)], total: 1, page: 1, pageSize: 24,
+    families: ["research_peptides_materials"], channels: [], workflowModes: [] });
+  const originalReview = () => [...host.querySelectorAll("h2")].find(node => node.textContent === "Submit your request")!;
+
+  it("keeps the original mounted review, raw marker, key and acceptedAt through browse/back and retries the identical payload", async () => {
+    const api = makeApi(); api.submit.mockRejectedValueOnce(new Error("Synthetic lost response"));
+    await prepare(api); await click("Submit Request");
+    const input = api.submit.mock.calls[0][0], raw = sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY), review = originalReview();
+    expect(raw).not.toBeNull(); expect(review).toBeTruthy();
+    expect(JSON.parse(raw!)).toMatchObject({ key: input.idempotencyKey, acceptedAt: input.agreements[0].acceptedAt });
+    const uuid = vi.spyOn(crypto, "randomUUID");
+    const fetcher = vi.fn(async () => new Response(JSON.stringify(browsePage()), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      await click("Browse the catalog");
+      expect(host.querySelector('section[aria-label="Read-only catalog"]')?.textContent).toContain("Synthetic read-only-result");
+      expect(originalReview()).toBe(review); expect(review.isConnected).toBe(true);
+      expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(raw);
+      expect(api.submit).toHaveBeenCalledTimes(1); expect(api.recover).not.toHaveBeenCalled(); expect(uuid).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+      expect(url).toContain("/request-intents/catalog?"); expect(init.method).toBe("GET");
+      expect(init.credentials).toBe("include"); expect(new Headers(init.headers).has("authorization")).toBe(false);
+      await click("Back to account or earlier request");
+      expect(originalReview()).toBe(review); expect(document.activeElement).toBe(review);
+      expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(raw);
+      await click("Retry same request");
+      expect(api.submit).toHaveBeenCalledTimes(2); expect(api.submit.mock.calls[1][0]).toBe(input);
+      expect(api.submit.mock.calls[1][0].idempotencyKey).toBe(JSON.parse(raw!).key);
+      expect(api.submit.mock.calls[1][0].agreements).toBe(input.agreements);
+      expect(api.recover).not.toHaveBeenCalled(); expect(uuid).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBeNull();
+      expect(host.textContent).toContain(reference);
+    } finally { vi.unstubAllGlobals(); vi.restoreAllMocks(); }
+  });
+
+  it("retains the original pending marker and Retry Same path when catalog reads fail or are retried", async () => {
+    const api = makeApi(); api.submit.mockRejectedValueOnce(new Error("Synthetic lost response"));
+    await prepare(api); await click("Submit Request");
+    const raw = sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY), review = originalReview();
+    const uuid = vi.spyOn(crypto, "randomUUID");
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: "temporarily_unavailable" }), { status: 503 }));
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      await click("Browse the catalog");
+      expect(host.textContent).toContain("Catalog access could not be confirmed");
+      await click("Retry catalog access");
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(raw);
+      expect(originalReview()).toBe(review); expect(api.submit).toHaveBeenCalledTimes(1);
+      expect(api.recover).not.toHaveBeenCalled(); expect(uuid).not.toHaveBeenCalled();
+      await click("Back to account or earlier request");
+      expect(document.activeElement).toBe(review);
+      expect([...host.querySelectorAll("button")].some(node => node.textContent === "Retry same request")).toBe(true);
+    } finally { vi.unstubAllGlobals(); vi.restoreAllMocks(); }
+  });
+
+  it("drops the old owner's late browse result without displaying their contact or replacing the retained attempt", async () => {
+    const api = makeApi(); api.submit.mockRejectedValueOnce(new Error("Synthetic lost response"));
+    await prepare(api); await click("Submit Request");
+    const raw = sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY);
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>(resolve => { finish = resolve; });
+    const fetcher = vi.fn(() => pending); vi.stubGlobal("fetch", fetcher);
+    const uuid = vi.spyOn(crypto, "randomUUID");
+    try {
+      await click("Browse the catalog");
+      expect(host.textContent).toContain("Loading the current catalog");
+      const next = makeApi();
+      await act(async () => root.render(<RequestIntentForm key="new-owner" api={next} storage={sessionStorage} ownerKey="new-owner" />));
+      await act(async () => finish(new Response(JSON.stringify(browsePage()), { status: 200 })));
+      expect(host.textContent).toContain("Check your earlier request");
+      expect(host.textContent).not.toContain("Synthetic Customer");
+      expect(host.textContent).not.toContain("synthetic@example.invalid");
+      expect(host.textContent).not.toContain("Synthetic read-only-result");
+      expect(host.textContent).not.toContain(reference);
+      expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(raw);
+      expect(api.submit).toHaveBeenCalledTimes(1); expect(api.recover).not.toHaveBeenCalled();
+      expect(next.submit).not.toHaveBeenCalled(); expect(next.recover).not.toHaveBeenCalled(); expect(next.catalog).not.toHaveBeenCalled();
+      expect(uuid).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); vi.restoreAllMocks(); }
   });
 });
 

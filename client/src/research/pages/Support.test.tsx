@@ -45,21 +45,21 @@ async function renderPage(): Promise<HTMLDivElement> {
 }
 
 describe("Support catalog and ordering help", () => {
-  it("renders the approved text contact in a labeled card with wrapping hooks and truthful boundaries", async () => {
+  it("renders the team email in a labeled ordering help card with truthful boundaries", async () => {
     const view = await renderPage();
     const card = view.querySelector('section[aria-labelledby="ra-support-ordering"]');
     expect(card).not.toBeNull();
     expect(card?.querySelector("h2")?.textContent).toBe("Catalog and ordering help");
-    const sms = card!.querySelector<HTMLAnchorElement>("a");
-    expect(sms?.getAttribute("href")).toBe("sms:+17374186381");
-    expect(sms?.textContent?.trim()).toBe("Text 737-418-6381");
-    expect(view.querySelectorAll('a[href^="sms:"]')).toHaveLength(1);
-    expect(sms?.getAttribute("tabindex")).not.toBe("-1");
-    expect(sms?.classList.contains("public-editorial-action")).toBe(true);
-    expect(sms?.parentElement?.classList.contains("public-editorial-actions")).toBe(true);
-    expect(card?.textContent).toContain("Texting does not submit a request or place an order.");
-    expect(card?.textContent).toContain("Do not send medical or payment details by text.");
-    expect(card?.textContent).toContain("Texting does not confirm product availability or order approval.");
+    const email = card!.querySelector<HTMLAnchorElement>("a");
+    expect(email?.getAttribute("href")).toBe("mailto:team@xeniostechnology.com");
+    expect(email?.textContent?.trim()).toBe("Email the team about ordering");
+    expect(view.querySelectorAll('a[href^="sms:"], a[href^="tel:"]')).toHaveLength(0);
+    expect(email?.getAttribute("tabindex")).not.toBe("-1");
+    expect(email?.classList.contains("public-editorial-action")).toBe(true);
+    expect(email?.parentElement?.classList.contains("public-editorial-actions")).toBe(true);
+    expect(card?.textContent).toContain("An email does not submit a request or place an order.");
+    expect(card?.textContent).toContain("Do not send medical or payment details by email.");
+    expect(card?.textContent).toContain("An email does not confirm product availability or order approval.");
     expect(card?.textContent).toContain("No response time is promised.");
     expect(card?.querySelector("form, input, textarea")).toBeNull();
   });
@@ -82,7 +82,7 @@ describe("Support catalog and ordering help", () => {
     expect(view.textContent).toContain("Use the provider-governed Care path for those questions.");
   });
 
-  it("uses a passive SMS link without network, popup, or storage effects", async () => {
+  it("uses a passive email link without website network, popup, or storage effects", async () => {
     const initialLocation = window.location.href;
     const expectNoSideEffects = () => {
       expect(fetch).not.toHaveBeenCalled();
@@ -93,11 +93,11 @@ describe("Support catalog and ordering help", () => {
     };
     const view = await renderPage();
     expectNoSideEffects();
-    const sms = view.querySelector<HTMLAnchorElement>('a[href="sms:+17374186381"]')!;
-    // Cancel native navigation; exercise React handlers without an SMS app.
-    sms.addEventListener("click", (event) => event.preventDefault(), { once: true });
+    const email = view.querySelector<HTMLAnchorElement>('section[aria-labelledby="ra-support-ordering"] a[href="mailto:team@xeniostechnology.com"]')!;
+    // Cancel native navigation to exercise the page without opening a mail app.
+    email.addEventListener("click", (event) => event.preventDefault(), { once: true });
     const activation = new MouseEvent("click", { bubbles: true, cancelable: true });
-    await act(async () => { sms.dispatchEvent(activation); });
+    await act(async () => { email.dispatchEvent(activation); });
     expect(activation.defaultPrevented).toBe(true);
     expectNoSideEffects();
   });

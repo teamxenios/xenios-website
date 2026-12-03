@@ -14,6 +14,7 @@ import {
   type ResearchPolicyLoad,
 } from "../adapters/earlyAccessAgreement";
 import { EarlyAccessVerificationPanel } from "./EarlyAccessVerificationPanel";
+import { useEntryNavigation } from "./EntryNavigation";
 
 /**
  * The Private Early Access agreement screen.
@@ -116,6 +117,7 @@ export function EarlyAccessAgreementSection({
   redeemVerification = redeemVerificationOnServer,
   testId = "early-access-agreement",
 }: EarlyAccessAgreementSectionProps) {
+  const navigation = useEntryNavigation();
   const headingId = useId();
   const checkboxId = useId();
   const [policy, setPolicy] = useState<ResearchPolicyLoad | null>(null);
@@ -209,6 +211,7 @@ export function EarlyAccessAgreementSection({
       onAccepted(false);
       return;
     }
+    const intent = navigation?.begin() ?? null;
     setPhase({ status: "submitting" });
     void accept(agreement).then((result) => {
       if (result.kind === "accepted" && sameAgreement(result.agreement, agreement)) {
@@ -219,6 +222,7 @@ export function EarlyAccessAgreementSection({
         setPhase({ status: "accepted", alreadyAccepted: result.alreadyAccepted });
         onBlocked(null);
         onAccepted(true);
+        navigation?.complete(intent, "next");
         return;
       }
       if (result.kind === "locked") {
@@ -247,7 +251,7 @@ export function EarlyAccessAgreementSection({
       });
       onAccepted(false);
     });
-  }, [accept, agreement, onAccepted, onBlocked]);
+  }, [accept, agreement, onAccepted, onBlocked, navigation]);
 
   const accepted = phase.status === "accepted";
   const busy = phase.status === "submitting";

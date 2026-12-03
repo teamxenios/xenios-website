@@ -27,6 +27,7 @@ const researchStore = vi.hoisted(() => {
     memberChecking: false, memberSessionStatus: "signed_out", recovery: "none" };
   const listeners = new Set<() => void>();
   return {
+    refreshMember: vi.fn(async () => undefined),
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -40,8 +41,8 @@ const researchStore = vi.hoisted(() => {
 });
 vi.mock("../core", async () => {
   const { useSyncExternalStore } = await import("react");
-  return { useResearch: () => useSyncExternalStore(
-    researchStore.subscribe, researchStore.getSnapshot, researchStore.getSnapshot) };
+  return { useResearch: () => ({ ...useSyncExternalStore(
+    researchStore.subscribe, researchStore.getSnapshot, researchStore.getSnapshot), refreshMember: researchStore.refreshMember }) };
 });
 vi.mock("../assisted-order/assisted-order.css", () => ({ default: {} }));
 
@@ -201,12 +202,19 @@ function stubFetch(options: {
   unlock?: "ok" | "refused";
   recovery?: "saved" | "missing" | "malformed" | "error";
   submit?: "saved";
+  contactAdmission?: "required" | "admitted";
+  admissionStatusRead?: () => Promise<Response>;
 }) {
   let sessionIssued = false;
   let sessionReads = 0;
+  let contactAdmitted = options.contactAdmission === "admitted";
   const stub = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
     if (init?.method === "POST") {
+      if (path.endsWith("/request-intents/admission")) {
+        contactAdmitted = true;
+        return jsonResponse({ admitted: true, policyRevision: "a".repeat(64), retentionSeconds: 7200 });
+      }
       if (path.endsWith("/request-intents") && options.submit === "saved") return jsonResponse({
         kind: "unapproved_selection_request", requestId: "30000000-0000-4000-8000-000000000001",
         publicReference: "XRI-30000000000040008000000000000001", status: "pending_review",
@@ -271,10 +279,14 @@ function stubFetch(options: {
     if (path.endsWith("/request-intents/config")) {
       if (options.mixedMode === "unknown") return jsonResponse({ enabled: false, error: "request_intent_unavailable" }, 503);
       if (options.mixedMode !== "on") return jsonResponse({ enabled: false, error: "request_intent_disabled" }, 503);
-      return jsonResponse({ enabled: true, requiredAgreements: [{ kind: "early_access_terms", version: "v2" }],
+      return jsonResponse({ enabled: true, ...(options.contactAdmission ? { contactAdmissionRequired: true } : {}), requiredAgreements: [{ kind: "early_access_terms", version: "v2" }],
         formAcknowledgments: ASSISTED_ORDER_FORM_ACKNOWLEDGMENTS.map((ack) => ({
           id: ack.id, scope: ack.scope, ...assistedOrderFormPair(ack), copy: ack.copy,
         })) });
+    }
+    if (path.endsWith("/request-intents/admission")) {
+      if (options.admissionStatusRead) return options.admissionStatusRead();
+      return jsonResponse({ admitted: contactAdmitted, policyRevision: "a".repeat(64), retentionSeconds: 7200 });
     }
     if (path.includes("/request-intents/catalog")) {
       // Production closes catalog together with intake; recovery must not need it.
@@ -344,6 +356,7 @@ beforeEach(() => {
   // own fetch, so the cache has to start cold or a later test reuses an
   // earlier test's answer and never calls its own stub.
   resetAssistedOrderConfigCache();
+  researchStore.refreshMember.mockClear();
   researchStore.publish({ member: null, memberToken: null, memberChecking: false,
     memberSessionStatus: "signed_out", recovery: "none" });
   container = document.createElement("div");
@@ -389,10 +402,10 @@ describe("the login-free request-only entry", () => {
     const help = container.querySelector('[data-testid="quick-order-outer-help"]');
     expect(help?.getAttribute("aria-label")).toBe("Catalog and ordering help");
     const link = help?.querySelector("a");
-    expect(link?.getAttribute("href")).toBe("sms:+17374186381");
-    expect(link?.textContent).toBe("Text 737-418-6381");
-    expect(container.querySelectorAll('a[href="sms:+17374186381"]')).toHaveLength(1);
-    expect(help?.textContent).toContain("Sending a text does not submit this request, place an order, confirm availability or approve treatment.");
+    expect(link?.getAttribute("href")).toBe("/research/support");
+    expect(link?.textContent).toBe("Contact support");
+    expect(container.querySelectorAll('a[href^="sms:"], a[href^="tel:"]')).toHaveLength(0);
+    expect(help?.textContent).toContain("Contacting support does not submit this request, place an order, confirm availability or approve treatment.");
     expect(help?.textContent).toContain("Do not include medical information or payment details.");
     const support = fallbackSupport();
     if (support) expect(support.compareDocumentPosition(help!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -429,7 +442,7 @@ describe("the login-free request-only entry", () => {
     expect(container.querySelector('[data-testid="request-door-mixed"]')).toBeNull();
     expect(container.querySelector('[data-testid="quick-order-agreement-mount"]')).toBeNull();
     expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
-    const link = container.querySelector<HTMLAnchorElement>('a[href="sms:+17374186381"]')!;
+    const link = container.querySelector<HTMLAnchorElement>('[data-testid="quick-order-outer-help"] a[href="/research/support"]')!;
     const beforeFetches = fetch.mock.calls.length;
     const beforeLocation = window.location.href;
     const storageWrite = vi.spyOn(Storage.prototype, "setItem");
@@ -817,7 +830,9 @@ describe("the login-free request-only entry", () => {
     const fetch = stubFetch({ bridgeEnabled: true, mixedMode: "on" });
     await renderStorefront(true);
 
-    expect(container.textContent).toContain("Complete secure account recovery or contact support");
+    expect(container.textContent).toContain("Your account could not be verified right now. This does not mean a password reset is required.");
+    expect([...container.querySelectorAll("button")].some(button => button.textContent === "Retry account check")).toBe(true);
+    expect([...container.querySelectorAll("button")].some(button => button.textContent === "Browse the catalog")).toBe(true);
     expect(fallbackSupport()?.textContent).toBe("Contact support");
     expectNoCatalogPresentation();
     expect(container.querySelector("#early-access-catalog")).toBeNull();
@@ -1441,6 +1456,159 @@ describe("the login-free request-only entry", () => {
     expect(container.textContent).toContain("not available in this environment");
     expect([...container.querySelectorAll("button")].some((button) => button.textContent === "Try again")).toBe(false);
     expect(fallbackSupport()?.textContent).toBe("Contact support");
+  });
+});
+
+describe("returning-visitor independent browsing and explicit admission navigation (real route and entry)", () => {
+  const marker = JSON.stringify({ key: "10000000-0000-4000-8000-000000000001", acceptedAt: "2026-10-14T12:00:00Z", state: "uncertain" });
+  async function press(label: string) {
+    const button = [...container.querySelectorAll("button")].find(node => node.textContent === label);
+    expect(button).toBeTruthy();
+    await act(async () => button!.click()); await settleStorefront();
+  }
+  const requestWrites = (fetch: ReturnType<typeof stubFetch>) => fetch.mock.calls.filter(([url, init]) =>
+    init?.method === "POST" && /\/request-intents(?:\/recover)?$/.test(String(url)));
+
+  it.each(["pending", "none"] as const)("offers cookie-only browsing during %s recovery/verification state without replacing uncertainty", async recovery => {
+    const fetch = stubFetch({ bridgeEnabled: false, mixedMode: "on", contactAdmission: "admitted" });
+    researchStore.publish({ member: null, memberToken: "synthetic-restricted-not-for-guest", memberChecking: false,
+      memberSessionStatus: "verification_failed", recovery });
+    sessionStorage.setItem(REQUEST_INTENT_ATTEMPT_KEY, marker);
+    const uuid = vi.spyOn(crypto, "randomUUID");
+    await renderStorefront(true);
+    expect(container.querySelector('section[aria-label="Read-only catalog"]')).toBeNull();
+    if (recovery === "none") {
+      expect(container.textContent).toContain("does not mean a password reset is required");
+      expect(container.textContent).not.toContain("Complete secure account recovery");
+      await press("Retry account check"); expect(researchStore.refreshMember).toHaveBeenCalledTimes(1);
+    } else expect(container.querySelector('a[href="/research/reset-password"]')).toBeTruthy();
+    await press("Browse the catalog");
+    const catalog = container.querySelector('section[aria-label="Read-only catalog"]');
+    expect(catalog?.textContent).toContain("Kisspeptin");
+    expect(catalog?.querySelector("form")).toBeNull();
+    expect(catalog?.textContent).not.toContain("Add to quote cart");
+    expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(marker);
+    expect(requestWrites(fetch)).toHaveLength(0); expect(uuid).not.toHaveBeenCalled();
+    const reads = fetch.mock.calls.filter(([url]) => String(url).includes("/request-intents/catalog") || String(url).endsWith("/request-intents/admission"));
+    expect(reads.length).toBeGreaterThan(0);
+    for (const [, init] of reads) {
+      expect(init?.method ?? "GET").toBe("GET");
+      expect(new Headers(init?.headers).has("authorization")).toBe(false);
+      expect(init?.credentials).toBe("include");
+    }
+    await press("Back to account or earlier request");
+    expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(marker);
+    expect(container.textContent).not.toContain("XRI-");
+  });
+
+  it.each(["legacy", "corrupt"] as const)("keeps the %s request door held while permitting separately admitted catalog reads", async prior => {
+    const raw = prior === "legacy" ? JSON.stringify({ idempotencyKey: "original-key", acceptedAt: "original-stamp", attemptState: "in_flight", selections: [], step: "review", generalNotes: "" }) : "unreadable original marker";
+    const key = prior === "legacy" ? ASSISTED_ORDER_DRAFT_KEY : REQUEST_INTENT_ATTEMPT_KEY;
+    sessionStorage.setItem(key, raw);
+    const fetch = stubFetch({ bridgeEnabled: false, mixedMode: "on", contactAdmission: "admitted" });
+    await renderStorefront(true);
+    expect(container.textContent).toContain("Do not create a replacement");
+    await press("Browse the catalog");
+    expect(container.querySelector('section[aria-label="Read-only catalog"]')?.textContent).toContain("Kisspeptin");
+    expect(sessionStorage.getItem(key)).toBe(raw); expect(requestWrites(fetch)).toHaveLength(0);
+    expect(container.querySelector('[data-testid="request-door-legacy"]')).toBeNull();
+  });
+
+  it("returns to the original uncertain attempt after browsing and keeps a null recovery unconfirmed", async () => {
+    sessionStorage.setItem(REQUEST_INTENT_ATTEMPT_KEY, marker);
+    const fetch = stubFetch({ bridgeEnabled: false, mixedMode: "on", recovery: "missing" });
+    await renderStorefront(true);
+    expect(container.textContent).toContain("Check your earlier request");
+    await press("Browse the catalog");
+    expect(container.querySelector('section[aria-label="Read-only catalog"]')?.textContent).toContain("Kisspeptin");
+    expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(marker); expect(requestWrites(fetch)).toHaveLength(0);
+    await press("Back to account or earlier request"); await press("Check saved request");
+    expect(container.textContent).toContain("not yet confirmed");
+    expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(marker);
+    const posts = requestWrites(fetch); expect(posts).toHaveLength(1);
+    expect(String(posts[0][0])).toMatch(/\/recover$/);
+    expect(JSON.parse(String(posts[0][1]?.body))).toEqual({ idempotencyKey: JSON.parse(marker).key });
+    await act(async () => root.unmount()); root = createRoot(container);
+    await renderStorefront(true);
+    expect(container.textContent).toContain("Check your earlier request");
+    expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(marker); expect(requestWrites(fetch)).toHaveLength(1);
+  });
+
+  it.each(["contact", "catalog", "error"] as const)("waits beyond the first RAF for delayed admission %s, then focuses its durable destination once", async outcome => {
+    let finishRead!: (response: Response) => void;
+    const pending = new Promise<Response>(resolve => { finishRead = resolve; });
+    const fetch = stubFetch({ bridgeEnabled: false, mixedMode: "on", agreement: "required", contactAdmission: "required", admissionStatusRead: () => pending });
+    const frames = new Map<number, FrameRequestCallback>(); let serial = 0;
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.set(++serial, callback); return serial; });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => { frames.delete(id); });
+    const flush = async () => act(async () => {
+      const callbacks = [...frames.values()]; frames.clear();
+      for (const callback of callbacks) callback(0);
+    });
+    const previous = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+    const scroll = vi.fn(); Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scroll });
+    try {
+      await renderStorefront(true);
+      const checkbox = container.querySelector<HTMLInputElement>('[data-testid="early-access-agreement-checkbox"]')!;
+      expect(checkbox).toBeTruthy(); await act(async () => checkbox.click());
+      const accept = container.querySelector<HTMLButtonElement>('[data-testid="early-access-agreement-submit"]')!;
+      expect(accept).toBeTruthy(); accept.focus(); await act(async () => accept.click()); await settleStorefront();
+      expect(container.textContent).toContain("Checking catalog access");
+      expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/request-intents/admission"))).toHaveLength(1);
+      // The response is still pending when this frame is explicitly delivered.
+      await flush(); expect(scroll).not.toHaveBeenCalled();
+      expect(container.querySelector('section[aria-label="Read-only catalog"]')).toBeNull();
+      await act(async () => finishRead(outcome === "error" ? jsonResponse({ error: "temporarily_unavailable" }, 503)
+        : jsonResponse({ admitted: outcome === "catalog", policyRevision: "a".repeat(64), retentionSeconds: 7200 })));
+      await settleStorefront(); await flush();
+      expect(document.activeElement?.textContent).toBe(outcome === "contact" ? "Before you view the catalog"
+        : outcome === "catalog" ? "Browse the catalog" : "Catalog access needs attention");
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll).toHaveBeenCalledWith({ block: "start", behavior: "instant" });
+      await settleStorefront(); await flush(); expect(scroll).toHaveBeenCalledTimes(1);
+      expect(requestWrites(fetch)).toHaveLength(0);
+      expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([url]) => String(url)))
+        .toEqual(["/api/research/early-access/agreements/accept"]);
+    } finally {
+      if (previous) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", previous);
+      else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
+  });
+
+  it.each([true, false])("moves explicit policy then contact success to the next mounted heading (requestOnly=%s), not on later search", async requestOnly => {
+    const fetch = stubFetch({ bridgeEnabled: false, mixedMode: "on", agreement: "required", contactAdmission: "required" });
+    const previous = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+    const scroll = vi.fn(); Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scroll });
+    try {
+      await renderStorefront(requestOnly);
+      expect(scroll).not.toHaveBeenCalled();
+      const checkbox = container.querySelector<HTMLInputElement>('[data-testid="early-access-agreement"] input[type="checkbox"]')!;
+      expect(checkbox).toBeTruthy(); await act(async () => checkbox.click());
+      const accept = [...container.querySelectorAll("button")].find(button => /Accept|Continue/.test(button.textContent ?? "") && button.closest('[data-testid="early-access-agreement"]'));
+      expect(accept).toBeTruthy(); await act(async () => accept!.click()); await settleStorefront();
+      expect(document.activeElement?.textContent).toBe("Before you view the catalog");
+      const form = container.querySelector<HTMLFormElement>('form[aria-label="Contact information for catalog access"]')!;
+      expect(form).toBeTruthy();
+      for (const [name, value] of Object.entries({ fullLegalName: "Synthetic Visitor", email: "synthetic@example.invalid", line1: "12 Example Lane", city: "Hong Kong" })) form.querySelector<HTMLInputElement>(`[name="${name}"]`)!.value = value;
+      const country = form.querySelector<HTMLSelectElement>('[name="countryCode"]')!;
+      await act(async () => { country.value = "HK"; country.dispatchEvent(new Event("change", { bubbles: true })); });
+      await act(async () => form.requestSubmit()); await settleStorefront();
+      expect(document.activeElement?.textContent).toBe("Browse the catalog");
+      expect(scroll).toHaveBeenLastCalledWith({ block: "start", behavior: "instant" });
+      const before = scroll.mock.calls.length;
+      const search = container.querySelector<HTMLInputElement>('[data-testid="request-catalog-search"]')!;
+      expect(search).toBeTruthy(); search.focus();
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "research");
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+      }); await settleStorefront();
+      expect(document.activeElement).toBe(search); expect(scroll).toHaveBeenCalledTimes(before);
+      expect(requestWrites(fetch)).toHaveLength(0);
+      expect(fetch.mock.calls.filter(([url, init]) => String(url).endsWith("/request-intents/admission") && init?.method === "POST")).toHaveLength(1);
+    } finally {
+      if (previous) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", previous);
+      else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
   });
 });
 

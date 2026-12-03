@@ -5,24 +5,6 @@ import { PublicBoundaryNote } from "./PublicEditorialNav";
 
 const ACCESS_OPTIONS = [
   {
-    id: "care",
-    eyebrow: "Individuals seeking personal care",
-    title: "Xenios Care",
-    body: "Start with a short, non-clinical access request. A Xenios team member reviews the routing details and follows up. If an appropriate option is available, the team provides a separate authorized secure handoff for any clinical information and independent review by a licensed clinician.",
-    availability: "The public request does not establish clinical availability, a provider relationship, treatment, or a prescription. Any later service depends on location, clinician authority, clinical eligibility, pharmacy serviceability, and current availability.",
-    primary: { label: "Start Care request", href: "/care/schedule" },
-    secondary: { label: "How Care works", href: "/care/how-it-works" },
-  },
-  {
-    id: "member",
-    eyebrow: "Researchers, qualified customers, and professionals",
-    title: "Xenios Research",
-    body: "Explore legitimate nonclinical Research access with exact product and variant identity, plain-language evidence, current status, documentation, authorized requests, orders, and support.",
-    availability: "Research access never includes personal-use guidance, prescribing, dosing, reconstitution, injection, or treatment recommendations.",
-    primary: { label: "Choose how to order", href: "/research/order" },
-    secondary: { label: "Research member sign in", href: "/research/sign-in" },
-  },
-  {
     id: "organization",
     eyebrow: "Clinics, practices, gyms, marketplaces, and businesses",
     title: "Organization buyer",
@@ -49,24 +31,11 @@ const ACCESS_OPTIONS = [
     primary: { label: "Review supplier access", href: "/research/supplier-access" },
     secondary: { label: "How access works", href: "/research/how-it-works" },
   },
-  {
-    id: "private",
-    eyebrow: "Open early-access entry",
-    title: "Private Early Access",
-    body: "Open the separate passwordless Early Access request and ordering experience. Any later action still depends on its own current authorization and evidence.",
-    availability: "Entry does not prove approval, availability, payment, shipment, or a Care decision.",
-    primary: { label: "Enter Private Early Access", href: "/research/early-access" },
-    secondary: { label: "Get support", href: "/research/support" },
-  },
 ] as const;
 
 function Action({ href, label, primary = false }: { href: string; label: string; primary?: boolean }) {
   const className = `${primary ? "btn btn-primary" : "btn btn-secondary"} public-editorial-action`;
-  return href.startsWith("mailto:") ? (
-    <a className={className} href={href}>{label}</a>
-  ) : (
-    <Link className={className} href={href}>{label}</Link>
-  );
+  return <Link className={className} href={href}>{label}</Link>;
 }
 
 export default function AccessHub() {
@@ -74,23 +43,26 @@ export default function AccessHub() {
     <>
       <SeoHead
         title="Xenios Care + Research access"
-        description="Choose provider-guided Care for personal health or the separate Xenios Research pathway for legitimate nonclinical access, documentation, organizations, partners, and support."
+        description="Browse and request products through Xenios Early Access. Find account, Care, organization, partner, supplier, and support resources."
         path="/research/access-hub"
       />
       <ResearchPublicShell
         eyebrow="Care + Research access"
-        title="Choose the path that matches what you need."
-        lead="Personal health starts with Xenios Care. Legitimate nonclinical work starts with Xenios Research. Organizations, partners, suppliers, Early Access, and support retain their own authorities and next steps."
+        title="Start with Xenios Early Access."
+        lead="Use Early Access to browse products, submit a request, or explore Xenios Care and Research."
       >
-        <section className="card bg-paper-2 mt-6" aria-labelledby="access-first-question">
-          <p className="mono-label text-ink-mute">Start with one question</p>
-          <h2 id="access-first-question" className="body-l font-700 mt-2">Are you looking for care for yourself or nonclinical Research access?</h2>
+        <section className="card bg-paper-2 mt-6" aria-labelledby="access-start">
+          <h2 id="access-start" className="body-l font-700">Browse and request products</h2>
           <p className="body-s text-ink-2 mt-3 max-w-[68ch]">
-            Use Care to send contact and routing details for human follow-up. If an appropriate option is available,
-            clinical information moves later through a separate authorized secure handoff. Use Research to review exact
-            products, evidence, documentation, and Research-only access. Support can route an operational question
-            without making a clinical decision.
+            Review the required acknowledgment and contact steps before browsing. A public request does not establish
+            clinical availability, a provider relationship, a treatment decision, payment, or fulfillment.
           </p>
+          <div className="mt-5 public-editorial-actions">
+            <Action primary href="/earlyaccess" label="Browse Early Access" />
+            <Action href="/research/sign-in" label="Member sign in" />
+            <Action href="/care/how-it-works" label="How Care works" />
+            <Action href="/research/support" label="Get support" />
+          </div>
         </section>
 
         <div className="grid gap-4 mt-6 public-editorial-grid">
@@ -115,14 +87,6 @@ export default function AccessHub() {
             The browser never chooses its own role. Any signed-in surface and data scope must come from the canonical
             server-side authority applicable to that workspace. Membership or access to one workspace does not imply
             organization, partner, supplier, provider, or administrative authority. An absent or unprovisioned authority must fail closed.
-          </p>
-        </section>
-
-        <section className="card mt-6" aria-labelledby="after-access-choice">
-          <p className="mono-label text-ink-mute">What happens next</p>
-          <h2 id="after-access-choice" className="body-l font-700 mt-2">The selected page explains its own availability.</h2>
-          <p className="body-s text-ink-2 mt-3 max-w-[72ch]">
-            A configured experience offers its supported next action. A disabled, unprovisioned, documentation-pending, or externally blocked experience explains the missing input and provides a safe fallback instead of a fake success.
           </p>
         </section>
 

@@ -44,7 +44,7 @@ export function orderEntryIntentFromReturnTo(returnTo: string | null): Storefron
 }
 
 export function orderEntryIntentHref(
-  path: "/research/early-access" | "/research/early-access/order-request",
+  path: "/earlyaccess" | "/research/early-access" | "/research/early-access/order-request",
   intent: StorefrontIntent | null,
 ): string {
   if (!intent) return path;

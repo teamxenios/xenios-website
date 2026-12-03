@@ -180,22 +180,13 @@ describe("Gateway: no public catalog entry point (DOM)", () => {
       "/research/affiliates",
       "/research/support",
       "/care",
-      "/care/schedule", // Reviewed Xenios-owned non-clinical Care access request.
       "#research-main",
       "#offering",
-      // Private Early Access door. REVIEWED: this is an open passwordless
-      // entry to a distinct request-and-order experience, not the public or
-      // member catalog route. Entry alone does not authorize a later action
-      // or establish availability, payment, or fulfillment.
-      "/research/early-access",
-      // Access Hub door (link-gateway-access-hub). REVIEWED: Samuel's
-      // 2026-08-15 General Platform Foundation package adds this on the
-      // Gateway by name. The page behind it is a role chooser: it lists the
-      // access paths (membership, organization, partner, supplier, Care,
-      // Early Access) and links only to application, sign-in, and support
-      // doors. No product, no price, and no catalog data are reachable from
-      // it without a server-authorized session; a catalog CTA it is not.
-      "/research/access-hub",
+      // The December 2 routing amendment selects the canonical, gated
+      // request-only entry and these two general team contact destinations.
+      "/earlyaccess",
+      "mailto:team@xeniostechnology.com",
+      "https://calendly.com/team-xeniostechnology/30min",
     ]);
 
     const view = await renderGateway();

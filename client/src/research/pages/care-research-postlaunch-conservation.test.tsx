@@ -26,18 +26,18 @@ describe("Care + Research public-control conservation", () => {
   ));
 
   it("preserves the shared MinimalChrome control baseline", () => {
-    expect(editorialChrome).toEqual({ links: 37, buttons: 0, forms: 0 });
+    expect(editorialChrome).toEqual({ links: 36, buttons: 0, forms: 0 });
     // MinimalChrome adds its wordmark and Back-to-gateway links.
-    expect(editorialChrome.links + 2).toBe(39);
+    expect(editorialChrome.links + 2).toBe(38);
   });
 
   it.each([
-    ["/research/access-hub", <AccessHub />, { links: 14, buttons: 0, forms: 0 }, 53],
-    ["/research/how-it-works", <HowItWorks />, { links: 7, buttons: 0, forms: 0 }, 46],
-    ["/research/about", <AboutResearch />, { links: 4, buttons: 0, forms: 0 }, 43],
+    ["/research/access-hub", <AccessHub />, { links: 12, buttons: 0, forms: 0 }, 50],
+    ["/research/how-it-works", <HowItWorks />, { links: 7, buttons: 0, forms: 0 }, 45],
+    ["/research/about", <AboutResearch />, { links: 4, buttons: 0, forms: 0 }, 42],
     // Thirty answer/source CTA pairs (one answer has two sources), three
     // provenance links, three retained routing links and one filter reset.
-    ["/research/faq", <Faq />, { links: 67, buttons: 31, forms: 0 }, 106],
+    ["/research/faq", <Faq />, { links: 67, buttons: 31, forms: 0 }, 105],
   ] as const)("preserves the recorded control baseline for %s", (_route, page, pageExpected, routeLinks) => {
     const pageCounts = controlCounts(renderToStaticMarkup(page));
     expect(pageCounts).toEqual(pageExpected);
@@ -46,7 +46,7 @@ describe("Care + Research public-control conservation", () => {
 
   it("preserves the self-contained Gateway control baseline", () => {
     expect(controlCounts(renderToStaticMarkup(<Gateway />))).toEqual({
-      links: 55,
+      links: 53,
       buttons: 0,
       forms: 0,
     });
@@ -57,6 +57,6 @@ describe("Care + Research public-control conservation", () => {
     expect(markup).not.toMatch(/href="\/research\/(?:catalog|products|member\/products)/i);
     expect(markup).not.toMatch(/Add to cart|Buy now|Choose dose|Start treatment/i);
     expect(markup).toContain('href="/care"');
-    expect(markup).toContain('href="/research/access-hub"');
+    expect(markup).toContain('href="/earlyaccess"');
   });
 });

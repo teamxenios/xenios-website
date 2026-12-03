@@ -8,9 +8,12 @@ must never expose a public catalog entry point: no product grid, SKU, price,
 availability claim, “Research Catalog” control, “browse products” equivalent,
 or link to a member catalog route.
 
-The current editorial homepage routes its primary action to the public Access
-Hub at `/research/access-hub`. Its other public doors are informational or
-account/access routes:
+The editorial homepage routes new discovery to `/earlyaccess`. This entry
+opens the existing request-only experience with server-checked admission
+before listings. The homepage itself serves no listing data. The December 2
+routing amendment also adds the existing team booking and general support
+email to the public footer. Other public doors are informational or account
+utilities:
 
 - `/research/about`
 - `/research/how-it-works`
@@ -22,7 +25,6 @@ account/access routes:
 - `/research/support`
 - `/research/apply`
 - `/research/sign-in`
-- `/research/early-access`
 - `/care`, as a separate provider-governed pathway
 
 These routes do not make catalog data, prices, current inventory, provider

@@ -1,9 +1,9 @@
 import { Link } from "wouter";
+import { EARLY_ACCESS_BOOKING } from "../early-access/early-access-contacts";
 import "./public-editorial.css";
 
 export const PUBLIC_EDITORIAL_LINKS = [
-  { href: "/care", label: "Care" },
-  { href: "/research/access-hub", label: "Research" },
+  { href: "/earlyaccess", label: "Early Access" },
   { href: "/research/how-it-works", label: "How it works" },
   { href: "/research/quality", label: "Quality" },
   { href: "/research/faq", label: "FAQ" },
@@ -77,6 +77,12 @@ export function PublicEditorialFooter() {
               {item.label}
             </Link>
           ))}
+          <a href="mailto:team@xeniostechnology.com" className="body-s text-ink-2 public-editorial-footer-link">
+            Email the Xenios team
+          </a>
+          <a href={EARLY_ACCESS_BOOKING.href} className="body-s text-ink-2 public-editorial-footer-link">
+            {EARLY_ACCESS_BOOKING.label}
+          </a>
         </nav>
       </div>
     </footer>
@@ -94,8 +100,8 @@ export function PublicBoundaryNote() {
         and Research-only access. A Research account, listing, request, or purchase never creates a clinical decision.
       </p>
       <div className="mt-5 public-editorial-actions">
-        <Link href="/research/access-hub" className="btn btn-secondary public-editorial-action">Explore Research</Link>
-        <Link href="/care" className="btn btn-ghost public-editorial-action">Begin Care</Link>
+        <Link href="/earlyaccess" className="btn btn-secondary public-editorial-action">Browse Early Access</Link>
+        <Link href="/care" className="btn btn-ghost public-editorial-action">About Care</Link>
       </div>
     </aside>
   );

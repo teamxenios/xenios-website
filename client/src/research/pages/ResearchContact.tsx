@@ -18,10 +18,10 @@ const CONTACT_PATHS = [
     label: "Open Research Support",
   },
   {
-    title: "Choosing a pathway",
-    body: "Compare Research, Care, organization, partner, supplier, and private Early Access entry points before continuing.",
-    href: "/research/access-hub",
-    label: "Open the Access Hub",
+    title: "Explore Early Access",
+    body: "Browse current offerings and request options. An Early Access request does not guarantee availability, treatment, or a prescription.",
+    href: "/earlyaccess",
+    label: "Browse Early Access",
   },
 ] as const;
 

@@ -44,14 +44,14 @@ const pathwayCards = [
   {
     title: "Xenios Care",
     body: "Start with a short, nonclinical access request. If an appropriate pathway is available, Xenios may provide a separate secure handoff for independent clinical review. No request, product interest, or payment guarantees treatment or a prescription.",
-    href: "/care/schedule",
-    label: "Start Care request",
+    href: "/care/how-it-works",
+    label: "How Care works",
   },
   {
     title: "Xenios Research",
-    body: "Review exact products, variants, evidence, documentation, and Research-only access without turning a Research listing into personal medical guidance.",
-    href: "/research/access-hub",
-    label: "Explore Research",
+    body: "Review exact products, variants, evidence and documentation in Early Access. Research listings are not personal medical guidance.",
+    href: "/earlyaccess",
+    label: "Browse Early Access",
   },
   {
     title: "Organizations and partners",
@@ -122,13 +122,13 @@ export default function HowItWorks() {
 
         <section className="card mt-10" aria-labelledby="how-next">
           <p className="mono-label text-ink-mute">Ready to continue</p>
-          <h2 id="how-next" className="body-l font-700 mt-2">Choose Care or Research.</h2>
+          <h2 id="how-next" className="body-l font-700 mt-2">Explore your next step.</h2>
           <p className="body-s text-ink-2 mt-3 max-w-[64ch]">
-            Begin with the pathway that matches your need. Each source remains responsible for its own decisions and status.
+            Browse offerings and request options in Early Access, or learn how Care works. Each pathway remains responsible for its own decisions and status.
           </p>
           <div className="mt-5 public-editorial-actions">
-            <Link href="/care/schedule" className="btn btn-primary public-editorial-action">Start Care request</Link>
-            <Link href="/research/access-hub" className="btn btn-secondary public-editorial-action">Explore Research</Link>
+            <Link href="/earlyaccess" className="btn btn-primary public-editorial-action">Browse Early Access</Link>
+            <Link href="/care/how-it-works" className="btn btn-secondary public-editorial-action">How Care works</Link>
           </div>
         </section>
       </ResearchPublicShell>

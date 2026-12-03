@@ -19,10 +19,11 @@ beforeEach(() => vi.mocked(loadAssistedOrderCatalog).mockReset());
 describe("Order Entry selection transport", () => {
   it("keeps the exact original selection through Quick and assisted URLs and member returnTo", () => {
     expect(intent).toMatchObject({ family: "research_vials", slug: "alpha", variantId: "mov_alpha", quantity: 7, action: "BUY_NOW" });
-    for (const path of ["/research/early-access", "/research/early-access/order-request"] as const) {
+    for (const path of ["/earlyaccess", "/research/early-access", "/research/early-access/order-request"] as const) {
       expect(orderEntryIntentFromSearch(new URL(orderEntryIntentHref(path, intent), "https://example.invalid").search)).toEqual(intent);
     }
     expect(orderEntryIntentFromReturnTo("/research/member/catalog/research_vials/alpha?variant=mov_alpha&qty=7&intent=buy_now")).toEqual(intent);
+    expect(orderEntryIntentHref("/earlyaccess", null)).toBe("/earlyaccess");
     expect(orderEntryIntentHref("/research/early-access", null)).toBe("/research/early-access");
   });
 
@@ -36,6 +37,7 @@ describe("Order Entry selection transport", () => {
 
   it("routes Care intent only into Care", () => {
     const care = { ...intent, action: "CARE" as const };
+    expect(orderEntryIntentHref("/earlyaccess", care)).toBe("/care/schedule");
     expect(orderEntryIntentHref("/research/early-access", care)).toBe("/care/schedule");
     expect(resolveOrderEntryIntent(care, [item])).toEqual({ kind: "care" });
   });
@@ -44,6 +46,7 @@ describe("Order Entry selection transport", () => {
     const candidate = orderEntryIntentFromSearch(search.replace("qty=7", `qty=${quantity}`));
     expect(candidate?.quantity).toBe(quantity);
     expect(orderEntryIntentFromReturnTo(`/research/member/catalog/research_vials/alpha?variant=mov_alpha&qty=${quantity}&intent=assisted_order`)?.quantity).toBe(quantity);
+    expect(orderEntryIntentHref("/earlyaccess", candidate)).toContain(`qty=${quantity}`);
     expect(orderEntryIntentHref("/research/early-access", candidate)).toContain(`qty=${quantity}`);
   });
 

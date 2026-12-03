@@ -97,7 +97,8 @@ function destinationForMode(
   continuation: OrderEntryContinuation,
 ): string {
   if (mode.id === "quick_early_access" || mode.id === "assisted_or_volume") {
-    return orderEntryIntentHref("/research/early-access", continuation.intent ?? orderEntryIntentFromReturnTo(continuation.returnTo));
+    const path = mode.id === "quick_early_access" ? "/earlyaccess" : "/research/early-access";
+    return orderEntryIntentHref(path, continuation.intent ?? orderEntryIntentFromReturnTo(continuation.returnTo));
   }
   if (mode.id === "member_account") {
     if (continuation.intent) return memberReturnToForIntent(continuation.intent);
