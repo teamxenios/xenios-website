@@ -166,9 +166,16 @@ describe.each([false, true])("catalog and ordering help (embedded=%s)", (embedde
       if (state === "session-checking" || state === "mode-checking") {
         expect(container.querySelector('[role="status"]')?.textContent).toContain("Checking");
       } else {
-        expect(container.querySelector('[role="alert"]')).toBeTruthy();
-        expect(container.querySelector("a")?.getAttribute("href")).toBe("/research/support");
-        expect(container.querySelector("a")?.textContent).toBe("Contact support");
+        const alert = container.querySelector('[role="alert"]');
+        expect(alert).toBeTruthy();
+        const support = alert?.querySelector('a[href="/research/support"]');
+        expect(support?.getAttribute("href")).toBe("/research/support");
+        expect(support?.textContent).toBe("Contact support");
+        if (state === "recovery") {
+          const recoveryLink = alert?.querySelector('a[href="/research/reset-password"]');
+          expect(recoveryLink?.getAttribute("href")).toBe("/research/reset-password");
+          expect(recoveryLink?.textContent).toBe("Continue secure account recovery");
+        }
       }
       if (state === "retained-attempt") {
         expect(window.sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(retained);

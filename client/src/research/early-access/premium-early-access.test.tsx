@@ -4,6 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EarlyAccessPremiumIntroduction } from "./EarlyAccessRoute";
 import { CatalogAdmissionStandingContext } from "./PreCatalogContact";
+import { EntryNavigationProvider, useEntryNavigationController } from "./EntryNavigation";
+import { EARLY_ACCESS_CONTACTS } from "./early-access-contacts";
 import { EarlyAccessCatalogHelp } from "../assisted-order/OrderRequestEntry";
 import { RequestIntentReceipt } from "../assisted-order/RequestIntentReceipt";
 import { RequestIntentForm } from "../assisted-order/RequestIntentForm";
@@ -28,6 +30,11 @@ const listing: RequestIntentCatalogItem = {
   selectableForReview: true, intentExclusion: null, clinicalReviewRequired: false, sourceDisplayState: "request_access",
   sourceVariantDisplayState: "request_access", sourceRefusal: null,
 };
+function expectPublicReceiptContacts() {
+  const links = [...host.querySelectorAll(".xenios-premium-contacts a")];
+  expect(links.map(link => link.getAttribute("href"))).toEqual(EARLY_ACCESS_CONTACTS.map(contact => contact.href));
+}
+
 function fixtureApi() {
   return {
     config: vi.fn(async () => ({ legal: [{ kind: "fixture-terms", version: "fixture-v1", label: "Synthetic requirement" }],
@@ -118,7 +125,7 @@ describe("premium Early Access presentation", () => {
   it.each([{ reopened: false, recovered: false }, { reopened: true, recovered: false }, { reopened: false, recovered: true }])(
     "keeps every contact on a receipt, including earlier receipt flags %j", async flags => {
       await act(async () => root.render(<RequestIntentReceipt receipt={receipt} {...flags} />));
-      expect(host.querySelector(".xenios-premium-contacts")?.querySelectorAll("a")).toHaveLength(12);
+      expectPublicReceiptContacts();
       expect(host.textContent).toContain(receipt.publicReference);
       if (flags.reopened || flags.recovered) expect(host.textContent).toContain("Nothing was sent again");
     });
@@ -146,34 +153,67 @@ describe("premium Early Access presentation", () => {
     sessionStorage.setItem(REQUEST_INTENT_ATTEMPT_KEY, JSON.stringify({ key, acceptedAt: "2026-11-19T12:00:00Z", state: "uncertain" }));
     await act(async () => root.render(<RequestIntentForm api={api} storage={sessionStorage} />));
     expect(host.textContent).toContain("Check your earlier request");
-    expect(host.querySelector(".xenios-premium-contacts")?.querySelectorAll("a")).toHaveLength(12);
+    expectPublicReceiptContacts();
     const check = [...host.querySelectorAll("button")].find(button => button.textContent === "Check saved request")!;
     await act(async () => check.click());
     expect(api.recover).toHaveBeenCalledExactlyOnceWith(key);
     expect(api.submit).not.toHaveBeenCalled();
     expect(sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBeNull();
     expect(host.textContent).toContain(receipt.publicReference);
-    expect(host.querySelector(".xenios-premium-contacts")?.querySelectorAll("a")).toHaveLength(12);
+    expectPublicReceiptContacts();
   });
 
-  it("reports confirmed admission, focuses the catalog once and preserves search focus", async () => {
+  it("reports confirmed admission without mount focus and moves focus once after an explicit catalog action", async () => {
     const api = fixtureApi(), onPresentation = vi.fn();
-    const frames: FrameRequestCallback[] = [];
-    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
-    vi.stubGlobal("cancelAnimationFrame", vi.fn());
-    const view = (admitted: boolean) => <CatalogAdmissionStandingContext.Provider value={{ admitted, policyRevision: "a".repeat(64) }}>
-      <RequestIntentForm api={api} storage={sessionStorage} embedded ownerKey="early-access-session"
-        onCatalogPresentationChange={onPresentation} />
-    </CatalogAdmissionStandingContext.Provider>;
-    await act(async () => root.render(view(true)));
+    const frames = new Map<number, FrameRequestCallback>();
+    let nextFrame = 0;
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      frames.set(++nextFrame, callback);
+      return nextFrame;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => { frames.delete(id); });
+
+    function View({ admitted }: { admitted: boolean }) {
+      const navigation = useEntryNavigationController("early-access-session");
+      return <EntryNavigationProvider value={navigation}>
+        {admitted && <button type="button" onClick={() => {
+          const intent = navigation.begin();
+          navigation.complete(intent, "catalog");
+        }}>Open the catalog</button>}
+        <CatalogAdmissionStandingContext.Provider value={{ admitted, policyRevision: "a".repeat(64) }}>
+          <RequestIntentForm api={api} storage={sessionStorage} embedded ownerKey="early-access-session"
+            onCatalogPresentationChange={onPresentation} />
+        </CatalogAdmissionStandingContext.Provider>
+      </EntryNavigationProvider>;
+    }
+
+    async function flushFrames() {
+      await act(async () => {
+        const pending = [...frames.values()];
+        frames.clear();
+        pending.forEach(frame => frame(0));
+      });
+    }
+
+    await act(async () => root.render(<View admitted />));
     expect(onPresentation).toHaveBeenLastCalledWith(true);
     const heading = host.querySelector<HTMLHeadingElement>(".xenios-order-hero h2")!;
     expect(heading.textContent).toBe("Browse the catalog");
     const scroll = vi.fn();
     Object.defineProperty(heading, "scrollIntoView", { configurable: true, value: scroll });
-    await act(async () => { frames.splice(0).forEach(frame => frame(0)); });
+
+    expect(frames.size).toBe(0);
+    await flushFrames();
+    expect(document.activeElement).not.toBe(heading);
+    expect(scroll).not.toHaveBeenCalled();
+
+    const open = [...host.querySelectorAll("button")].find(button => button.textContent === "Open the catalog")!;
+    open.focus();
+    await act(async () => open.click());
+    await flushFrames();
     expect(document.activeElement).toBe(heading);
-    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: "start", behavior: "auto" });
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: "start", behavior: "instant" });
+
     const input = [...host.querySelectorAll("label")].find(label => label.textContent?.startsWith("Search catalog"))!.querySelector("input")!;
     input.focus();
     await act(async () => {
@@ -181,12 +221,13 @@ describe("premium Early Access presentation", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(document.activeElement).toBe(input);
-    expect(frames).toHaveLength(0);
+    expect(frames.size).toBe(0);
     expect(scroll).toHaveBeenCalledTimes(1);
-    await act(async () => root.render(view(false)));
+    await act(async () => root.render(<View admitted={false} />));
     expect(onPresentation).toHaveBeenLastCalledWith(false);
     expect(api.submit).not.toHaveBeenCalled();
   });
+
 
   it("does not report catalog admission or move focus without confirmed standing", async () => {
     const api = fixtureApi(), onPresentation = vi.fn();
