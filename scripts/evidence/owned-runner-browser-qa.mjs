@@ -1686,8 +1686,8 @@ export const DISPLAY_SOURCE = Object.freeze({ source: 'b59042b2ecc84ffeb26adade1
 export const DISPLAY_SOURCE_PINS = freezeDisplayValue([
   {
     "path": "client/src/research/early-access/EarlyAccessRoute.tsx",
-    "blob": "b191cb5759b94e061575ba1054c05d3e6cbd9eb7",
-    "sha256": "63b36416a53e92eafdc45b4d3466c2aceaadb22aa750d7b3104df1e36e0ed850"
+    "blob": "cc90a70263a0a7bfcb2efc72482712cdf7548ee0",
+    "sha256": "43c52b5d739aea37f84366448fd4849b7aa30a34646a51a40d5dc30d46ba19dc"
   },
   {
     "path": "client/src/research/adapters/earlyAccessAgreement.ts",
@@ -1701,8 +1701,8 @@ export const DISPLAY_SOURCE_PINS = freezeDisplayValue([
   },
   {
     "path": "client/src/research/early-access/PreCatalogContact.tsx",
-    "blob": "4b143a1edbcb9ac11d438784bb3d2877a8557eb8",
-    "sha256": "cb3a54655b1bc9b8f9bcbd1d48150c720c09120a659d75750bf208c9841ddc69"
+    "blob": "17a1935a8a1b6e7a234e264a9265ea518c532999",
+    "sha256": "6a43beb189524196fba09acb0fbd5bc3e9d4409cc3239ea0d1b723d19de3db4f"
   },
   {
     "path": "client/src/research/assisted-order/order-request-mode.ts",
@@ -1711,8 +1711,8 @@ export const DISPLAY_SOURCE_PINS = freezeDisplayValue([
   },
   {
     "path": "client/src/research/assisted-order/RequestIntentEntry.tsx",
-    "blob": "832c97f1ff6e95af6200827ed2136c2f64e7ebf1",
-    "sha256": "d34513aeb09c7c63dce8866f971ac1bcfd2a4bf2786c9f73d5e0da9e796d93ae"
+    "blob": "ae21f618cf0b532bff4c2ee4928514067cde4333",
+    "sha256": "5e6123203c5ba5e8bb41ba49ba5b056f24448dabe4ff69c0339f98e3c44c853f"
   },
   {
     "path": "client/src/research/assisted-order/request-intent-api.ts",
@@ -1726,10 +1726,10 @@ export const DISPLAY_SOURCE_PINS = freezeDisplayValue([
   },
   {
     "path": "client/src/research/assisted-order/RequestIntentForm.tsx",
-    "blob": "83220c7cd52407ef98a8862ed8502b487dbf7abb",
-    "sha256": "2d5a1fe60f4709cb654a23cd0d561530125bcc7805e802f8060d80c3cfd22454",
+    "blob": "6ccdda1d0be15363238563994ee12dae297635db",
+    "sha256": "9898d5349bec8bc8c2cdce890c4dfb1c2b821cb6210cd3aca72d31e936f2a047",
     "mode": "100644",
-    "bytes": 74301
+    "bytes": 75086
   },
   {
     "path": "server/research/policies-data.ts",
