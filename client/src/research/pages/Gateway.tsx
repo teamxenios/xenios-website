@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import SeoHead from "@/components/SeoHead";
 import Wordmark from "@/components/Wordmark";
 import { EARLY_ACCESS_BOOKING } from "../early-access/early-access-contacts";
+import gatewayHero from "./assets/editorial-hero-warm-silver.jpg";
 import "./gateway-editorial.css";
 
 const researchAreas = [
@@ -135,7 +136,7 @@ export default function Gateway() {
         <section className="rg-hero" aria-labelledby="rg-hero-title">
           <img
             className="rg-hero-image"
-            src="/research/editorial-hero-warm-silver.jpg"
+            src={gatewayHero}
             width="1586"
             height="992"
             alt=""

@@ -11,6 +11,7 @@ import AboutResearch from "./AboutResearch";
 import AccessHub from "./AccessHub";
 import Faq from "./Faq";
 import Gateway from "./Gateway";
+import gatewayHero from "./assets/editorial-hero-warm-silver.jpg";
 import HowItWorks from "./HowItWorks";
 import PoliciesIndex from "./PoliciesIndex";
 import { PublicEditorialFooter, PublicEditorialNav } from "./PublicEditorialNav";
@@ -224,7 +225,7 @@ describe("editorial homepage reconciliation", () => {
     expect(view.textContent).not.toContain("Care access requests are open.");
 
     const hero = view.querySelector<HTMLImageElement>('.rg-hero-image');
-    expect(hero?.getAttribute("src")).toBe("/research/editorial-hero-warm-silver.jpg");
+    expect(hero?.getAttribute("src")).toBe(gatewayHero);
     expect(hero?.getAttribute("alt")).toBe("");
     expect(hero?.getAttribute("aria-hidden")).toBe("true");
 
@@ -276,6 +277,8 @@ describe("editorial homepage reconciliation", () => {
   it("pins the verified warm-silver asset and its intrinsic dimensions", () => {
     const assetPath = resolve(TEST_DIR, "../../../public/research/editorial-hero-warm-silver.jpg");
     const bytes = readFileSync(assetPath);
+    const moduleBytes = readFileSync(resolve(TEST_DIR, "assets/editorial-hero-warm-silver.jpg"));
+    expect(moduleBytes.equals(bytes)).toBe(true);
     expect(statSync(assetPath).size).toBe(133_404);
     expect(createHash("sha256").update(bytes).digest("hex")).toBe(
       "23ef8826a45f67652525a593cacc15f6af05168346ae6bf64db1abc523d99679",
