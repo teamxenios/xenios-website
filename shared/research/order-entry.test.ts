@@ -61,7 +61,7 @@ describe("Research order entry contract", () => {
 
   it("uses the existing canonical destinations and bootstraps assisted ordering safely", () => {
     expect(orderEntryMode("quick_early_access").href).toBe(
-      "/research/early-access",
+      "/earlyaccess",
     );
     expect(orderEntryMode("member_account").href).toBe(
       "/research/member/catalog",

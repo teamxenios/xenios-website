@@ -10,6 +10,7 @@ import { orderEntryIntentFromSearch } from "../early-access/orderEntryIntent";
 import { createRequestIntentApi } from "./request-intent-api";
 import { RequestIntentForm } from "./RequestIntentForm";
 import { loadEarlyAccessAgreementState } from "../adapters/earlyAccessAgreement";
+import { CatalogBrowseOption } from "./RequestCatalogBrowser";
 
 type Step = "products" | "contact" | "review";
 const configurationApi = createRequestIntentApi();
@@ -43,7 +44,7 @@ export function RequestIntentEntry({ admissionRequired=false, embedded = false, 
   onAgreementStandingRequired?: () => void;
   onCatalogPresentationChange?: (presented: boolean) => void;
 }>) {
-  const { member, memberToken, memberChecking, recovery, memberSessionStatus } = useResearch();
+  const { member, memberToken, memberChecking, recovery, memberSessionStatus, refreshMember } = useResearch();
   const owner = member ? (isResearchCartScope(member.cartScope) ? member.cartScope : null)
     : memberSessionStatus === "signed_out" ? "early-access-session" : null;
   const [standing, setStanding] = useState(false);
@@ -69,8 +70,13 @@ export function RequestIntentEntry({ admissionRequired=false, embedded = false, 
     typeof window === "undefined" ? "" : window.location.search), [entryIntent]);
   if (memberChecking || memberSessionStatus === "checking") return <p role="status">Checking your existing session...</p>;
   if (recovery !== "none" || memberSessionStatus === "verification_failed") {
-    return <section role="alert"><p>Complete secure account recovery or contact support before submitting a request.</p>
-      <a href="/research/support">Contact support</a></section>;
+    return <section key={recovery + memberSessionStatus}><div role="alert">
+      {recovery !== "none" ? <><p>Complete secure account recovery to use your account.</p><a href="/research/reset-password">Continue secure account recovery</a></>
+        : <><p>Your account could not be verified right now. Try the account check again.</p>
+          <button type="button" onClick={() => void refreshMember?.()}>Retry account check</button><a href="/research/sign-in">Sign in</a></>}
+      <a href="/research/support">Contact support</a></div>
+      <CatalogBrowseOption policyAccepted={embedded ? continuationEnabled : standing} admissionRequired={admissionRequired} />
+    </section>;
   }
   if (owner === null) return <section role="alert">
     <p>Your account could not be confirmed for this request. Contact support before continuing.</p><a href="/research/support">Contact support</a></section>;
@@ -80,6 +86,7 @@ export function RequestIntentEntry({ admissionRequired=false, embedded = false, 
     embedded={embedded} continuationEnabled={embedded ? continuationEnabled : standing}
     onStepChange={onStepChange} entryIntent={hint} entryCategory={entryCategory} onConfirmedReceipt={onConfirmedReceipt}
     onCatalogPresentationChange={onCatalogPresentationChange}
+    browseAdmissionRequired={admissionRequired}
     onAgreementStandingRequired={embedded ? onAgreementStandingRequired : refreshStandaloneStanding} />;
   if(!admissionRequired)return form;
   if(!admissionApi)return <p role="status">Catalog access could not be confirmed.</p>;

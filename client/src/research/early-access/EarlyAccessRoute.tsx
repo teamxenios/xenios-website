@@ -5,6 +5,8 @@ import { catalogCategoryFromSearch } from "@shared/research/assisted-order/catal
 import { scrollToTopRespectingMotion } from "@/lib/motion";
 import { useAssistedOrderBridgeState } from "../assisted-order/AssistedOrderCta";
 import { ClosedIntakeRequestReceipt, OrderRequestCta } from "../assisted-order/OrderRequestEntry";
+import { CatalogBrowseOption } from "../assisted-order/RequestCatalogBrowser";
+import { EntryNavigationProvider, useEntryNavigationController } from "./EntryNavigation";
 import { readOrderRequestContinuity, useOrderRequestMode } from "../assisted-order/order-request-mode";
 import { Suspense, lazy } from "react";
 
@@ -208,6 +210,8 @@ export default function EarlyAccessRoute({ requestOnly = false }: Readonly<{ req
   const lastExpiredSessionRef = useRef<string | null>(null);
   const sessionRecheckInFlightRef = useRef(false);
   const [requestRecoveryDoor, setRequestRecoveryDoor] = useState<boolean | null>(null);
+  const navigation = useEntryNavigationController((state.kind === "authenticated" ? state.expiresAt ?? "current-session" : "closed")
+    + ":" + agreementRevision);
 
   useEffect(() => {
     if (!requestOnly || state.kind !== "authenticated" || requestRecoveryDoor !== null) return;
@@ -535,7 +539,7 @@ export default function EarlyAccessRoute({ requestOnly = false }: Readonly<{ req
     // keeps Quick Order. Only the visible name and browser title differ.
     const earlyAccessEntry = typeof window !== "undefined" && isEarlyAccessEntryPath(window.location.pathname);
     const requestOnlyName = earlyAccessEntry ? "Early Access" : "Quick Order";
-    return <div className={"xenios-ea-premium" + (catalogPresented ? " xenios-ea-premium--catalog" : "")}>
+    return <EntryNavigationProvider value={navigation}><div className={"xenios-ea-premium" + (catalogPresented ? " xenios-ea-premium--catalog" : "")}>
       <SeoHead title={`${requestOnlyName}, Xenios Health`}
         description="Select items and send a request for review. No account is required."
         path={earlyAccessEntry ? EARLY_ACCESS_ENTRY_PATH : "/research/early-access/order-request"} robots="noindex, nofollow" />
@@ -565,6 +569,10 @@ export default function EarlyAccessRoute({ requestOnly = false }: Readonly<{ req
             : priorRequestBlocked ? <div role="alert" className="mt-5">
               <p>An earlier request needs support review. Do not create a replacement until staff check for duplicates.</p>
               <a href="/research/support">Contact support</a>
+              <EarlyAccessAgreementSection key={agreementRevision}
+                onAccepted={acceptCurrentAgreement} onBlocked={blockCurrentAgreement} />
+              <CatalogBrowseOption policyAccepted={agreed && blocked === null}
+                admissionRequired={requestMode.kind === "mixed" ? requestMode.contactAdmissionRequired === true : undefined} />
             </div>
             : requestRecoveryDoor === null ? <p role="status" className="mt-5">Preparing the request form...</p>
             : !requestDoorOpen && requestMode.kind === "checking" ? <p role="status" className="mt-5">Checking the current request path...</p>
@@ -594,19 +602,19 @@ export default function EarlyAccessRoute({ requestOnly = false }: Readonly<{ req
             <>
               <section className="card mt-6" aria-label="Catalog and ordering help" data-testid="quick-order-outer-help">
                 <h2>Need help with the catalog or ordering?</h2>
-                <a className="btn btn-secondary mt-4" href="sms:+17374186381">Text 737-418-6381</a>
-                <p className="mt-4 body-s text-ink-2">Sending a text does not submit this request, place an order, confirm availability or approve treatment. Do not include medical information or payment details.</p>
+                <a className="btn btn-secondary mt-4" href="/research/support">Contact support</a>
+                <p className="mt-4 body-s text-ink-2">Contacting support does not submit this request, place an order, confirm availability or approve treatment. Do not include medical information or payment details.</p>
               </section>
               <EarlyAccessContactLinks />
             </>
           )}
         </div>
       </section>
-    </div>;
+    </div></EntryNavigationProvider>;
   }
 
   return (
-    <div className="xenios-ea-premium">
+    <EntryNavigationProvider value={navigation}><div className="xenios-ea-premium">
       <SeoHead
         title="Private Early Access, xenios research"
         description="A private ordering experience for approved Xenios Research members."
@@ -777,6 +785,7 @@ export default function EarlyAccessRoute({ requestOnly = false }: Readonly<{ req
                         entryCategory={entryIntent ? null : entryCategory}
                         continuationEnabled={agreed && blocked === null}
                         onAgreementStandingRequired={refreshAgreementStanding}
+                        onCatalogPresentationChange={setCatalogPresented}
                         onStepChange={setEmbeddedOrderStep}
                       />
                     </Suspense>
@@ -852,6 +861,6 @@ export default function EarlyAccessRoute({ requestOnly = false }: Readonly<{ req
         </>
       )}
       <div className="container-x"><EarlyAccessContactLinks /></div>
-    </div>
+    </div></EntryNavigationProvider>
   );
 }

@@ -13,19 +13,19 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi
 const destinations = [
   "https://xeniostechnology.com", "https://xeniostechnology.com/earlyaccess",
   "https://calendly.com/team-xeniostechnology/30min", "mailto:team@xeniostechnology.com",
+  "/research/support",
   "https://www.instagram.com/officialxenios/", "https://x.com/xenioshealth",
   "https://www.linkedin.com/company/officialxenios", "https://www.facebook.com/people/Xenios/61590788618749/",
-  "tel:+17374186381", "mailto:samuel@xeniostechnology.com", "tel:+19704153774", "mailto:seth@xeniostechnology.com",
 ];
 
 describe("shared Early Access contacts", () => {
-  it.each([false, true])("keeps all twelve exact destinations in the compact=%s surface", async compact => {
+  it.each([false, true])("shows only approved team and public links in the compact=%s surface", async compact => {
     await act(async () => root.render(<EarlyAccessContactLinks compact={compact} />));
     const links = [...host.querySelectorAll("a")];
     expect(links.map(link => link.getAttribute("href")).sort()).toEqual([...destinations].sort());
     expect(links.every(link => Boolean(link.textContent?.trim()))).toBe(true);
     for (const link of links) {
-      if (link.href.startsWith("https:")) {
+      if (link.getAttribute("href")?.startsWith("https:")) {
         expect(link.target).toBe("_blank");
         expect(link.rel.split(" ")).toEqual(expect.arrayContaining(["noopener", "noreferrer"]));
         expect(link.textContent).toContain("opens in a new tab");
@@ -38,6 +38,7 @@ describe("shared Early Access contacts", () => {
   it("updates the live count and delegates viewing to the existing cart callback", async () => {
     const onViewCart = vi.fn();
     await act(async () => root.render(<EarlyAccessCatalogNavigation count={0} onViewCart={onViewCart} />));
+    expect(host.querySelector("nav a")?.getAttribute("href")).toBe("https://calendly.com/team-xeniostechnology/30min");
     const button = host.querySelector("button")!;
     expect(button.textContent).toBe("Quote cart (0)");
     await act(async () => root.render(<EarlyAccessCatalogNavigation count={3} onViewCart={onViewCart} />));

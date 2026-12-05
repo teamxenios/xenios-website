@@ -116,7 +116,8 @@ describe("actual front-door selection and preservation (child form boundary stub
     await render(<OrderRequestEntry mode={{ kind: "mixed" }} />);
     expect(container.querySelector('[data-testid="mixed-form"]')).toBeNull();
     expect(container.textContent).toContain("Complete secure account recovery");
-    expect(container.querySelector("a")?.getAttribute("href")).toBe("/research/support");
+    expect(container.querySelector('a[href="/research/support"]')).toBeTruthy();
+    expect(container.querySelector('a[href="/research/reset-password"]')).toBeTruthy();
   });
 });
 
@@ -125,15 +126,15 @@ describe.each([false, true])("catalog and ordering help (embedded=%s)", (embedde
     const help = container.querySelector<HTMLElement>('section[aria-label="Catalog and ordering help"]');
     expect(container.querySelectorAll('section[aria-label="Catalog and ordering help"]')).toHaveLength(1);
     expect(help?.querySelector("h2")?.textContent).toBe("Need help with the catalog or ordering?");
-    expect(help?.textContent).toContain("Sending a text does not submit this request.");
+    expect(help?.textContent).toContain("Contacting support does not submit this request.");
     const link = help?.querySelector("a");
-    expect(link?.getAttribute("href")).toBe("sms:+17374186381");
-    expect(link?.textContent).toBe("737-418-6381");
-    expect(help?.querySelectorAll("a")).toHaveLength(2);
-    expect(help?.querySelector('a[href="/research/support"]')?.textContent).toBe("contact Support");
+    expect(link?.getAttribute("href")).toBe("/research/support");
+    expect(link?.textContent).toBe("Contact support");
+    expect(help?.querySelectorAll("a")).toHaveLength(1);
+    expect(help?.querySelector('a[href^="sms:"], a[href^="tel:"]')).toBeNull();
     return help!;
   }
-  it("offers manual text help after the ready guest form without sending or storing anything", async () => {
+  it("offers team support after the ready guest form without sending or storing anything", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
@@ -165,9 +166,16 @@ describe.each([false, true])("catalog and ordering help (embedded=%s)", (embedde
       if (state === "session-checking" || state === "mode-checking") {
         expect(container.querySelector('[role="status"]')?.textContent).toContain("Checking");
       } else {
-        expect(container.querySelector('[role="alert"]')).toBeTruthy();
-        expect(container.querySelector("a")?.getAttribute("href")).toBe("/research/support");
-        expect(container.querySelector("a")?.textContent).toBe("Contact support");
+        const alert = container.querySelector('[role="alert"]');
+        expect(alert).toBeTruthy();
+        const support = alert?.querySelector('a[href="/research/support"]');
+        expect(support?.getAttribute("href")).toBe("/research/support");
+        expect(support?.textContent).toBe("Contact support");
+        if (state === "recovery") {
+          const recoveryLink = alert?.querySelector('a[href="/research/reset-password"]');
+          expect(recoveryLink?.getAttribute("href")).toBe("/research/reset-password");
+          expect(recoveryLink?.textContent).toBe("Continue secure account recovery");
+        }
       }
       if (state === "retained-attempt") {
         expect(window.sessionStorage.getItem(REQUEST_INTENT_ATTEMPT_KEY)).toBe(retained);
@@ -193,7 +201,8 @@ for (const entry of ["door", "private-entry"] as const) {
       await mount();
       expect(container.textContent).toContain("Complete secure account recovery");
       expect(container.querySelector(selector)).toBeNull();
-      expect(container.querySelector("a")?.getAttribute("href")).toBe("/research/support");
+      expect(container.querySelector('a[href="/research/support"]')).toBeTruthy();
+      expect(container.querySelector('a[href="/research/reset-password"]')).toBeTruthy();
     });
     it("retains a confirmed owner across token-only refresh and remounts for another canonical scope", async () => {
       auth.memberSessionStatus = "authenticated";

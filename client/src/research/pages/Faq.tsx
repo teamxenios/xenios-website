@@ -119,11 +119,11 @@ export default function Faq() {
         </div>
         <div style={{ minWidth: 0 }}>
           <p className="body-l text-ink-2 max-w-[52ch]">
-            Use Research Support for account, product-access, document or request questions. Use Care to ask about the separate provider-governed clinical path.
+            Browse Early Access for offerings and request options. Research Support can help with account, document or existing-request questions. Care information explains the separate provider-governed clinical path.
           </p>
           <div className="mt-8 public-editorial-actions">
-            <Link href="/care/schedule" className="btn btn-primary public-editorial-action">Start Care request</Link>
-            <Link href="/research/access-hub" className="btn btn-secondary public-editorial-action">Explore Research</Link>
+            <Link href="/earlyaccess" className="btn btn-primary public-editorial-action">Browse Early Access</Link>
+            <Link href="/care/how-it-works" className="btn btn-secondary public-editorial-action">How Care works</Link>
             <Link href="/research/support" className="btn btn-ghost public-editorial-action">Get support</Link>
           </div>
         </div>

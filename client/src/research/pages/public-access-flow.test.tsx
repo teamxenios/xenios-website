@@ -73,7 +73,7 @@ describe("Research public application flow", () => {
     assertSinglePageHeading(view);
 
     const hrefs = links(view);
-    expect(hrefs).toContain("/research/access-hub");
+    expect(hrefs).toContain("/earlyaccess");
     expect(hrefs).toContain("/care");
     expect(hrefs).toContain("/research/quality");
     expect(hrefs).toContain("/research/sign-in");
@@ -125,9 +125,10 @@ describe("Research public application flow", () => {
       const gateway = await render(<Gateway />);
       expect(gateway.querySelectorAll("main")).toHaveLength(1);
       assertSinglePageHeading(gateway);
-      expect(gateway.querySelector('[data-testid="link-gateway-apply"]')).not.toBeNull();
-      expect(gateway.querySelector('[data-testid="link-gateway-pathways"]')).not.toBeNull();
-      expect(gateway.querySelector('[data-testid="link-gateway-access-hub"]')).not.toBeNull();
+      expect(gateway.querySelector('[data-testid="link-gateway-apply"]')?.getAttribute("href")).toBe("/earlyaccess");
+      expect(gateway.querySelector('[data-testid="link-gateway-pathways"]')?.getAttribute("href")).toBe("/research/how-it-works");
+      expect(gateway.querySelector('[data-testid="link-gateway-access-hub"]')?.getAttribute("href")).toBe("/earlyaccess");
+      expect(gateway.querySelector(".rg-mobile-access")?.getAttribute("href")).toBe("/earlyaccess");
       expect(gateway.querySelector<HTMLAnchorElement>('.rg-skip-link')?.getAttribute("href"))
         .toBe("#research-main");
       const hero = gateway.querySelector<HTMLImageElement>('.rg-hero-image');
